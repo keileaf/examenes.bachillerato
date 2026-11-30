@@ -7,17 +7,21 @@
 
   const TIPOS = [
     ['opcion', 'Opción múltiple'], ['numerica', 'Respuesta numérica'], ['conjunto', 'Conjunto de números'],
-    ['completar', 'Completar espacios'], ['relacionar', 'Relacionar columnas'], ['crucigrama', 'Crucigrama'],
+    ['completar', 'Completar espacios'], ['relacionar', 'Relacionar columnas'], ['clasificar', 'Clasificar · arrastrar a columnas'],
+    ['lista', 'Tabla para llenar'], ['ordenar', 'Ordenar · arrastrar en orden'], ['crucigrama', 'Crucigrama'],
     ['abierta', 'Abierta (revisión manual)'], ['codigo', 'Código · programación (revisión manual)']
   ];
   // Si en Config se activó IA_CALIFICAR_ABIERTAS, las abiertas y de código las califica la IA
   const iaCalifica = () => !!(P().A.datos && P().A.datos.sesion && P().A.datos.sesion.iaCalifica);
   const nombreTipo = (t) => (iaCalifica() && (t[0] === 'abierta' || t[0] === 'codigo') ? t[1].replace('revisión manual', t[0] === 'codigo' ? 'lo califica la IA' : 'la califica la IA') : t[1]);
-  const COMPUESTOS = ['completar', 'relacionar', 'crucigrama'];
+  const COMPUESTOS = ['completar', 'relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar'];
   function configInicial(tipo) {
     if (tipo === 'completar') return { modo: 'banco', distractores: [] };
     if (tipo === 'relacionar') return { pares: [['', ''], ['', ''], ['', '']], extras: [] };
     if (tipo === 'crucigrama') return { palabras: [{ palabra: '', pista: '' }, { palabra: '', pista: '' }, { palabra: '', pista: '' }] };
+    if (tipo === 'clasificar') return { categorias: [{ nombre: '', elementos: [] }, { nombre: '', elementos: [] }], distractores: [] };
+    if (tipo === 'lista') return { columnas: [{ nombre: '', cantidad: 3, aceptadas: [] }, { nombre: '', cantidad: 3, aceptadas: [] }] };
+    if (tipo === 'ordenar') return { elementos: [] };
     return null;
   }
   const FORMULAS = [
@@ -234,7 +238,7 @@
         (bloq ? '' : '<button class="btn secundario chico" data-acc="q-revisado">✓ Ya lo revisé</button>') + '</div>';
     }
     const esComp = q.tipo === 'completar';
-    const etqEnun = esComp ? 'Texto con espacios' : (q.tipo === 'relacionar' || q.tipo === 'crucigrama' ? 'Instrucción (opcional)' : 'Pregunta');
+    const etqEnun = esComp ? 'Texto con espacios' : (['relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar'].indexOf(q.tipo) >= 0 ? 'Instrucción' : 'Pregunta');
     const phEnun = esComp ? 'Ej. El sistema de vacunación [[nacional]] pertenece a la [[Secretaría de Salud|SSA]]…' : 'Escribe la pregunta. Las fórmulas van entre signos $, ej. $\\dfrac{3}{4}$';
     h += '<div class="campo"><div class="ed-lbl"><label>' + etqEnun + '</label>' + (bloq ? '' : (esComp ? '<button type="button" class="btn secundario chico" data-acc="hueco-hacer" title="Selecciona una palabra del texto y presiona aquí">[[ ]] Convertir lo seleccionado en espacio</button>' : '') + barraFormulas()) + '</div>' +
       (esComp ? '<div class="ayuda" style="margin-bottom:6px">Pon cada respuesta entre corchetes dobles: <code>[[respuesta]]</code>. Si hay varias respuestas válidas, sepáralas con <code>|</code>: <code>[[SSA|Secretaría de Salud]]</code>.</div>' : '') +
@@ -263,6 +267,12 @@
       h += htmlConfigRelacionar(q, bloq);
     } else if (q.tipo === 'crucigrama') {
       h += htmlConfigCrucigrama(q, bloq);
+    } else if (q.tipo === 'clasificar') {
+      h += htmlConfigClasificar(q, bloq);
+    } else if (q.tipo === 'lista') {
+      h += htmlConfigLista(q, bloq);
+    } else if (q.tipo === 'ordenar') {
+      h += htmlConfigOrdenar(q, bloq);
     } else if (q.tipo === 'codigo') {
       h += '<div class="campo"><label>Solución modelo o qué debe hacer el programa · ' + (iaCalifica() ? 'la IA la usa para calificar' : 'te sirve al revisarlo') + ' (el alumno no la ve)</label><textarea class="entrada mono" data-q-campo="respuesta" rows="5" maxlength="4000" spellcheck="false" wrap="off" placeholder="Ej. for i in range(1, 11):&#10;    print(i * 7)"' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
         '<span class="ayuda">El alumno escribe su código en un recuadro con letra de programación (la tecla Tab pone sangría). Si el examen no tiene candados, puede probarlo en Visual Studio Code y pegarlo.</span></div>';
@@ -290,6 +300,8 @@
       }).join('') + '</ul>';
     } else if (x.tipo === 'abierta' || x.tipo === 'codigo') {
       h += x.respuesta ? '<div class="pequeno"><b>Respuesta modelo:</b> ' + (x.tipo === 'codigo' ? bloqueCodigo(x.respuesta) : esc(x.respuesta)) + '</div>' : '';
+    } else if (COMPUESTOS.indexOf(x.tipo) >= 0) {
+      h += '<div class="pequeno">' + resumenConfig(x) + '</div>';
     } else {
       h += '<div class="pequeno"><b>Respuesta:</b> ' + (vistaRespuesta(x) || esc(x.respuesta)) + '</div>';
     }
@@ -396,6 +408,55 @@
     return t + '</tbody></table>';
   }
 
+  // ───────────── Editores de clasificar, tabla para llenar y ordenar ─────────────
+  /** Una por renglón; si no hay renglones, separadas por comas. */
+  function listaRenglones(v) { const t = String(v || ''); return (t.indexOf('\n') >= 0 ? t.split('\n') : t.split(',')).map((x) => x.trim()).filter(Boolean); }
+
+  function htmlConfigClasificar(q, bloq) {
+    const c = q.config || (q.config = configInicial('clasificar'));
+    return '<div class="ed-config"><div class="ayuda" style="margin-bottom:8px">El alumno arrastra cada ficha a su columna. Escribe las columnas y qué fichas van en cada una (una por renglón). El sistema las revuelve.</div>' +
+      c.categorias.map((cat, i) => '<div class="ed-cat"><div class="ed-cat-cab sin-cant"><input class="entrada" data-cat="' + i + '" data-ck="nombre" maxlength="80" placeholder="Nombre de la columna, ej. Entrada" value="' + esc(cat.nombre) + '"' + dis(bloq) + '>' +
+        (bloq || c.categorias.length <= 2 ? '<span></span>' : '<button class="ico-btn rojo" data-acc="cat-borrar" data-i="' + i + '" title="Quitar columna">✕</button>') + '</div>' +
+        '<textarea class="entrada" data-cat="' + i + '" data-ck="elementos" rows="3" placeholder="Fichas de esta columna, una por renglón:&#10;Teclado&#10;Mouse"' + dis(bloq) + '>' + esc((cat.elementos || []).join('\n')) + '</textarea></div>').join('') +
+      (bloq || c.categorias.length >= 6 ? '' : '<button class="btn secundario chico" data-acc="cat-nueva">+ Columna</button>') +
+      '<div class="campo" style="margin-top:10px"><label>Fichas que no van en ninguna columna (distractores, opcional, separadas por comas)</label>' +
+      '<input class="entrada" data-c="distractores" maxlength="600" placeholder="Ej. Memoria RAM, Procesador" value="' + esc((c.distractores || []).join(', ')) + '"' + dis(bloq) + '></div>' +
+      '<div class="ayuda">Cada ficha bien colocada suma su parte de los puntos.</div></div>';
+  }
+
+  function htmlConfigLista(q, bloq) {
+    const c = q.config || (q.config = configInicial('lista'));
+    return '<div class="ed-config"><div class="ayuda" style="margin-bottom:8px">El alumno ve una tabla y escribe en cada casilla. Para cada columna di cuántas casillas tiene y escribe <b>todas</b> las respuestas que aceptas, una por renglón. Si hay variantes de la misma respuesta, sepáralas con <code>|</code> (ej. <code>Mouse|Ratón</code>): cuentan como una sola.</div>' +
+      c.columnas.map((col, i) => '<div class="ed-cat"><div class="ed-cat-cab"><input class="entrada" data-col="' + i + '" data-ck="nombre" maxlength="80" placeholder="Encabezado, ej. Entrada" value="' + esc(col.nombre) + '"' + dis(bloq) + '>' +
+        '<input class="entrada" type="number" min="1" max="20" data-col="' + i + '" data-ck="cantidad" title="Casillas que llena el alumno" value="' + esc(col.cantidad) + '"' + dis(bloq) + '>' +
+        (bloq || c.columnas.length <= 1 ? '<span></span>' : '<button class="ico-btn rojo" data-acc="col-borrar" data-i="' + i + '" title="Quitar columna">✕</button>') + '</div>' +
+        '<textarea class="entrada" data-col="' + i + '" data-ck="aceptadas" rows="4" placeholder="Respuestas válidas, una por renglón:&#10;Teclado&#10;Mouse|Ratón&#10;Escáner|Scanner&#10;Micrófono"' + dis(bloq) + '>' + esc((col.aceptadas || []).join('\n')) + '</textarea>' +
+        '<div class="ayuda">' + (col.aceptadas || []).length + ' válidas · el alumno llena ' + col.cantidad + '. Conviene poner muchas más válidas que casillas.</div></div>').join('') +
+      (bloq || c.columnas.length >= 6 ? '' : '<button class="btn secundario chico" data-acc="col-nueva">+ Columna</button>') +
+      '<label class="casilla compacta" style="margin-top:8px"><input type="checkbox" data-c="estricto"' + (c.estricto ? ' checked' : '') + dis(bloq) + '> Los acentos cuentan</label>' +
+      '<div class="ayuda">Cada respuesta válida y distinta suma su parte de los puntos; las repetidas no cuentan dos veces.</div></div>';
+  }
+
+  function htmlConfigOrdenar(q, bloq) {
+    const c = q.config || (q.config = configInicial('ordenar'));
+    return '<div class="ed-config"><label>Elementos en el ORDEN CORRECTO, uno por renglón (el alumno los verá revueltos)</label>' +
+      '<textarea class="entrada" data-c="elementos" rows="5" placeholder="Encender la computadora&#10;Se ejecuta el POST&#10;Carga el sistema operativo&#10;Inicio de sesión"' + dis(bloq) + '>' + esc((c.elementos || []).join('\n')) + '</textarea>' +
+      '<div class="ayuda">Mínimo 3. Cada elemento en su lugar correcto suma su parte de los puntos.</div></div>';
+  }
+
+  /** Resumen de la respuesta de las preguntas compuestas (vista previa y sugerencias). */
+  function resumenConfig(q) {
+    const c = q.config || {};
+    if (q.tipo === 'clasificar') return (c.categorias || []).map((k) => '<b>' + esc(k.nombre) + ':</b> ' + esc((k.elementos || []).join(', '))).join('<br>') +
+      ((c.distractores || []).length ? '<br><span class="suave">No van en ninguna: ' + esc(c.distractores.join(', ')) + '</span>' : '');
+    if (q.tipo === 'lista') return (c.columnas || []).map((k) => '<b>' + esc(k.nombre) + '</b> (' + k.cantidad + ' casillas): ' + esc((k.aceptadas || []).map((a) => String(a).split('|').join(' / ')).join(', '))).join('<br>');
+    if (q.tipo === 'ordenar') return (c.elementos || []).map((t, i) => (i + 1) + '. ' + esc(t)).join('<br>');
+    if (q.tipo === 'relacionar') return (c.pares || []).map((pp) => esc(pp[0]) + ' → ' + esc(pp[1])).join('<br>');
+    if (q.tipo === 'crucigrama') return (c.palabras || []).map((w) => esc(w.palabra) + ' (' + esc(w.pista) + ')').join('<br>');
+    if (q.tipo === 'completar') return (String(q.enunciado).match(/\[\[[^\]]+\]\]/g) || []).map((x) => esc(x.slice(2, -2))).join(' · ');
+    return '';
+  }
+
   function vistaRespuesta(q) {
     const t = String(q.respuesta || '').trim();
     if (!t) return '';
@@ -471,6 +532,19 @@
         prevDiferida('i' + pq.id, () => { q.imagen_url = t.value.trim(); pintar(); });
       }
       if (campo === 'puntos') pintarResumen();
+      marcarSucio();
+    } else if (t.dataset.cat != null || t.dataset.col != null || t.dataset.c === 'elementos') {
+      q.config = q.config || configInicial(q.tipo);
+      if (t.dataset.c === 'elementos') q.config.elementos = t.value.split('\n').map((x) => x.trim()).filter(Boolean);
+      else if (t.dataset.cat != null) {
+        const cat = q.config.categorias[Number(t.dataset.cat)];
+        if (t.dataset.ck === 'nombre') cat.nombre = t.value; else cat.elementos = listaRenglones(t.value);
+      } else {
+        const col = q.config.columnas[Number(t.dataset.col)];
+        if (t.dataset.ck === 'nombre') col.nombre = t.value;
+        else if (t.dataset.ck === 'cantidad') col.cantidad = Math.max(1, Math.min(20, Number(t.value) || 1));
+        else col.aceptadas = listaRenglones(t.value);
+      }
       marcarSucio();
     } else if (t.dataset.c || t.dataset.par != null || t.dataset.pal != null) {
       q.config = q.config || configInicial(q.tipo);
@@ -578,6 +652,10 @@
         break;
       case 'q-revisado': bloque.preguntas[qi].avisos = []; break;
       case 'par-nuevo': bloque.preguntas[qi].config.pares.push(['', '']); break;
+      case 'cat-nueva': bloque.preguntas[qi].config.categorias.push({ nombre: '', elementos: [] }); break;
+      case 'cat-borrar': bloque.preguntas[qi].config.categorias.splice(Number(b.dataset.i), 1); break;
+      case 'col-nueva': bloque.preguntas[qi].config.columnas.push({ nombre: '', cantidad: 3, aceptadas: [] }); break;
+      case 'col-borrar': bloque.preguntas[qi].config.columnas.splice(Number(b.dataset.i), 1); break;
       case 'par-borrar': bloque.preguntas[qi].config.pares.splice(Number(b.dataset.i), 1); break;
       case 'pal-nueva': bloque.preguntas[qi].config.palabras.push({ palabra: '', pista: '' }); break;
       case 'pal-borrar': bloque.preguntas[qi].config.palabras.splice(Number(b.dataset.i), 1); break;
@@ -771,6 +849,16 @@
           const pals = (q.config.palabras || []).filter((w) => w.palabra.trim() || w.pista.trim());
           if (pals.length < 2) return err('agrega al menos 2 palabras.');
           if (pals.some((w) => Comun.letrasCrucigrama(w.palabra).length < 2 || !w.pista.trim())) return err('cada palabra necesita al menos 2 letras y su pista.');
+        } else if (q.tipo === 'clasificar') {
+          const cats = (q.config.categorias || []).filter((k) => k.nombre.trim() || k.elementos.length);
+          if (cats.length < 2 || cats.some((k) => !k.nombre.trim() || !k.elementos.length)) return err('pon al menos 2 columnas, cada una con nombre y sus fichas.');
+        } else if (q.tipo === 'lista') {
+          const cols = q.config.columnas || [];
+          if (!cols.length || cols.some((k) => !k.nombre.trim())) return err('ponle nombre a cada columna de la tabla.');
+          const corta = cols.find((k) => (k.aceptadas || []).length < k.cantidad);
+          if (corta) return err('en «' + corta.nombre + '» escribe al menos ' + corta.cantidad + ' respuestas válidas.');
+        } else if (q.tipo === 'ordenar') {
+          if ((q.config.elementos || []).length < 3) return err('escribe al menos 3 elementos para ordenar.');
         }
       }
     }
@@ -859,6 +947,8 @@
             (q.config.extras && q.config.extras.length ? '<br><span class="suave">De más: ' + esc(q.config.extras.join(', ')) + '</span>' : '') + '</div></div>';
         } else if (q.tipo === 'crucigrama') {
           resp = previaCrucigrama(q.config);
+        } else if (q.tipo === 'clasificar' || q.tipo === 'lista' || q.tipo === 'ordenar') {
+          resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.tipo === 'ordenar' ? 'Orden correcto' : q.tipo === 'lista' ? 'Respuestas aceptadas' : 'Columnas') + '</b>' + resumenConfig(q) + '</div></div>';
         } else {
           resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>Respuesta correcta</b>' + vistaRespuesta(q) + '</div></div>';
         }

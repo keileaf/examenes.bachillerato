@@ -227,7 +227,7 @@
     const t = String(v == null ? '' : v).trim();
     if (!t) return true;
     if (t.charAt(0) === '[' || t.charAt(0) === '{') {
-      try { const o = JSON.parse(t); return !Object.keys(o).some((k) => String(o[k] || '').trim()); } catch (e) { return false; }
+      try { const o = JSON.parse(t); return !Object.keys(o).some((k) => String(o[k] == null ? '' : o[k]).replace(/,/g, '').trim()); } catch (e) { return false; }
     }
     return false;
   }
@@ -292,6 +292,12 @@
       cuerpo = htmlRelacionar(it);
     } else if (it.tipo === 'crucigrama') {
       cuerpo = htmlCrucigrama(it);
+    } else if (it.tipo === 'clasificar') {
+      cuerpo = htmlClasificar(it);
+    } else if (it.tipo === 'lista') {
+      cuerpo = htmlLista(it);
+    } else if (it.tipo === 'ordenar') {
+      cuerpo = htmlOrdenar(it);
     } else if (it.tipo === 'codigo') {
       cuerpo = '<textarea class="entrada codigo-resp" data-resp maxlength="4000" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" placeholder="Escribe aquí tu código… (la tecla Tab pone sangría)">' + esc(valor) + '</textarea>';
     } else if (it.tipo === 'abierta') {
@@ -409,6 +415,125 @@
     }));
   }
 
+  // ───────────── Clasificar (arrastrar fichas a columnas) ─────────────
+  function htmlClasificar(it) {
+    const dadas = leerValor(it.id, {});
+    const en = (ci) => it.fichas.filter((f) => String(dadas[f.id]) === String(ci));
+    const ficha = (f) => '<button type="button" class="palabra arrastrable" draggable="true" data-f="' + f.id + '">' + formato(f.texto) + '</button>';
+    const libres = it.fichas.filter((f) => dadas[f.id] == null || dadas[f.id] === '');
+    return '<div class="clasificar" style="--cols:' + it.categorias.length + '">' + it.categorias.map((c, ci) =>
+      '<div class="cl-col hueco-drop zona-drop" data-cat="' + ci + '" tabindex="0" role="group" aria-label="Columna ' + esc(c) + '"><div class="cl-tit">' + esc(c) + '</div>' +
+      '<div class="cl-fichas">' + (en(ci).map(ficha).join('') || '<span class="cl-vacia">Arrastra aquí</span>') + '</div></div>').join('') + '</div>' +
+      '<div class="banco zona-drop hueco-drop" data-cat="" aria-label="Fichas sin colocar">' +
+      (libres.length ? libres.map(ficha).join('') : '<span class="suave pequeno">Ya colocaste todas las fichas. Para regresar una, arrástrala aquí o tócala.</span>') + '</div>' +
+      '<div class="ayuda-tipo">Arrastra cada ficha a su columna. En tablet o celular: toca una ficha y luego la columna. Puede haber fichas que no van en ninguna: déjalas abajo.</div>';
+  }
+  function conectarClasificar(caja, it) {
+    const mover = (fid, ci) => {
+      const a = leerValor(it.id, {});
+      if (ci === '' || ci == null) delete a[fid]; else a[fid] = Number(ci);
+      responder(it.id, Object.keys(a).length ? JSON.stringify(a) : '', caja);
+      delete caja.dataset.sel;
+      repintar();
+    };
+    const repintar = () => {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = htmlClasificar(it);
+      caja.querySelector('.clasificar').replaceWith(tmp.querySelector('.clasificar'));
+      caja.querySelector('.banco').replaceWith(tmp.querySelector('.banco'));
+      renderMate(caja.querySelector('.clasificar')); renderMate(caja.querySelector('.banco'));
+      conectarClasificar(caja, it);
+    };
+    caja.querySelectorAll('.arrastrable').forEach((b) => {
+      b.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', b.dataset.f); e.dataTransfer.effectAllowed = 'move'; });
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const enColumna = b.closest('.cl-col');
+        if (enColumna) { mover(b.dataset.f, ''); return; } // tocar una ficha colocada la regresa al banco
+        caja.dataset.sel = b.dataset.f;
+        caja.querySelectorAll('.arrastrable').forEach((x) => x.classList.toggle('elegida', x === b));
+      });
+    });
+    caja.querySelectorAll('.zona-drop').forEach((z) => {
+      z.addEventListener('dragover', (e) => { e.preventDefault(); z.classList.add('sobre'); });
+      z.addEventListener('dragleave', () => z.classList.remove('sobre'));
+      z.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.getData('text/plain'); if (f !== '') mover(f, z.dataset.cat); });
+      z.addEventListener('click', () => { if (caja.dataset.sel != null && z.dataset.cat !== '') mover(caja.dataset.sel, z.dataset.cat); });
+      z.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && caja.dataset.sel != null) { e.preventDefault(); mover(caja.dataset.sel, z.dataset.cat); } });
+    });
+    if (caja.dataset.sel != null) { const x = caja.querySelector('.banco .arrastrable[data-f="' + caja.dataset.sel + '"]'); if (x) x.classList.add('elegida'); }
+  }
+
+  // ───────────── Lista (tabla para llenar) ─────────────
+  function htmlLista(it) {
+    const dadas = leerValor(it.id, []);
+    const filas = Math.max(...it.columnas.map((c) => c.cantidad));
+    let h = (it.estricto ? '<div class="nota-estricto">✍ En esta tabla <b>sí cuentan los acentos</b>.</div>' : '') +
+      '<div class="tabla-lista-envoltura"><table class="tabla-lista"><thead><tr>' + it.columnas.map((c) => '<th>' + esc(c.nombre) + '</th>').join('') + '</tr></thead><tbody>';
+    for (let r = 0; r < filas; r++) {
+      h += '<tr>' + it.columnas.map((c, ci) => r < c.cantidad
+        ? '<td><input class="entrada tl-celda" data-c="' + ci + '" data-r="' + r + '" maxlength="120" autocomplete="off" spellcheck="false" aria-label="' + esc(c.nombre) + ' ' + (r + 1) + '" value="' + esc(((dadas[ci] || [])[r]) || '') + '"></td>'
+        : '<td class="tl-nada"></td>').join('') + '</tr>';
+    }
+    return h + '</tbody></table></div><div class="ayuda-tipo">Escribe una respuesta en cada casilla. No repitas: cada respuesta válida y distinta suma puntos.</div>';
+  }
+  function conectarLista(caja, it) {
+    caja.querySelectorAll('.tl-celda').forEach((inp) => inp.addEventListener('input', () => {
+      const a = leerValor(it.id, []);
+      while (a.length < it.columnas.length) a.push([]);
+      const c = Number(inp.dataset.c), r = Number(inp.dataset.r);
+      a[c] = a[c] || [];
+      while (a[c].length <= r) a[c].push('');
+      a[c][r] = inp.value;
+      responder(it.id, a.some((col) => col.some((x) => String(x).trim())) ? JSON.stringify(a) : '', caja);
+    }));
+  }
+
+  // ───────────── Ordenar ─────────────
+  function htmlOrdenar(it) {
+    const dadas = leerValor(it.id, []);
+    const orden = Array.isArray(dadas) && dadas.length === it.elementos.length ? dadas : it.elementos.map((e) => e.id);
+    const texto = (id) => (it.elementos.find((e) => e.id === Number(id)) || {}).texto || '';
+    return '<ol class="ordenar">' + orden.map((id, k) =>
+      '<li class="ord-item arrastrable zona-drop hueco-drop" draggable="true" data-id="' + id + '" data-k="' + k + '">' +
+      '<span class="ord-num">' + (k + 1) + '</span><span class="ord-asa" aria-hidden="true">⋮⋮</span><span class="ord-texto">' + formato(texto(id)) + '</span>' +
+      '<span class="ord-btns"><button type="button" class="ord-btn" data-mv="-1" aria-label="Subir"' + (k === 0 ? ' disabled' : '') + '>▲</button>' +
+      '<button type="button" class="ord-btn" data-mv="1" aria-label="Bajar"' + (k === orden.length - 1 ? ' disabled' : '') + '>▼</button></span></li>').join('') + '</ol>' +
+      '<div class="ayuda-tipo">Arrastra los elementos (o usa ▲ ▼) hasta que queden en el orden correcto, del primero al último.</div>';
+  }
+  function conectarOrdenar(caja, it) {
+    const actual = () => [...caja.querySelectorAll('.ord-item')].map((li) => Number(li.dataset.id));
+    const guardarOrden = (o) => {
+      responder(it.id, JSON.stringify(o), caja);
+      const tmp = document.createElement('div');
+      tmp.innerHTML = htmlOrdenar(it);
+      caja.querySelector('.ordenar').replaceWith(tmp.querySelector('.ordenar'));
+      renderMate(caja.querySelector('.ordenar'));
+      conectarOrdenar(caja, it);
+    };
+    caja.querySelectorAll('.ord-btn').forEach((b) => b.addEventListener('click', () => {
+      const o = actual(); const k = Number(b.closest('.ord-item').dataset.k); const j = k + Number(b.dataset.mv);
+      if (j < 0 || j >= o.length) return;
+      [o[k], o[j]] = [o[j], o[k]];
+      guardarOrden(o);
+      const btn = caja.querySelector('.ord-item[data-k="' + j + '"] .ord-btn[data-mv="' + b.dataset.mv + '"]');
+      if (btn && !btn.disabled) btn.focus();
+    }));
+    caja.querySelectorAll('.ord-item').forEach((li) => {
+      li.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', li.dataset.k); e.dataTransfer.effectAllowed = 'move'; li.classList.add('arrastrando'); });
+      li.addEventListener('dragend', () => li.classList.remove('arrastrando'));
+      li.addEventListener('dragover', (e) => { e.preventDefault(); li.classList.add('sobre'); });
+      li.addEventListener('dragleave', () => li.classList.remove('sobre'));
+      li.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const de = Number(e.dataTransfer.getData('text/plain')), a = Number(li.dataset.k);
+        if (isNaN(de) || de === a) { li.classList.remove('sobre'); return; }
+        const o = actual(); const [x] = o.splice(de, 1); o.splice(a, 0, x);
+        guardarOrden(o);
+      });
+    });
+  }
+
   // ───────────── Crucigrama ─────────────
   function htmlCrucigrama(it) {
     const dadas = leerValor(it.id, {});
@@ -474,6 +599,9 @@
       if (tipo === 'completar') { conectarCompletar(caja, it); return; }
       if (tipo === 'relacionar') { conectarRelacionar(caja, it); return; }
       if (tipo === 'crucigrama') { conectarCrucigrama(caja, it); return; }
+      if (tipo === 'clasificar') { conectarClasificar(caja, it); return; }
+      if (tipo === 'lista') { conectarLista(caja, it); return; }
+      if (tipo === 'ordenar') { conectarOrdenar(caja, it); return; }
       if (tipo === 'opcion') {
         caja.querySelectorAll('input[type=radio]').forEach((r) => r.addEventListener('change', () => {
           caja.querySelectorAll('.opcion').forEach((o) => o.classList.toggle('sel', o.querySelector('input').checked));
@@ -710,8 +838,8 @@
     copy(e) { e.preventDefault(); leve('INTENTO_COPIAR', 'Intentó copiar.'); },
     cut(e) { e.preventDefault(); leve('INTENTO_COPIAR', 'Intentó cortar.'); },
     paste(e) { e.preventDefault(); leve('INTENTO_PEGAR', 'Intentó pegar texto.'); avisar('No se permite pegar texto.', 'peligro'); },
-    dragstart(e) { if (!e.target.closest || !e.target.closest('.palabra')) e.preventDefault(); },
-    drop(e) { if (!e.target.closest || !e.target.closest('.hueco-drop')) e.preventDefault(); },
+    dragstart(e) { if (!e.target.closest || !e.target.closest('.palabra, .arrastrable')) e.preventDefault(); },
+    drop(e) { if (!e.target.closest || !e.target.closest('.hueco-drop, .zona-drop')) e.preventDefault(); },
     selectstart(e) { if (!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault(); },
     keydown(e) {
       const k = e.key || '';

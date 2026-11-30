@@ -454,7 +454,7 @@
     }
     if (it.tipo === 'codigo') return bloqueCodigo(v);
     if (it.tipo === 'opcion') return formato(v);
-    if (it.tipo === 'abierta' || it.tipo === 'completar' || it.tipo === 'relacionar' || it.tipo === 'crucigrama') return '<div style="white-space:pre-wrap">' + esc(v) + '</div>';
+    if (it.tipo === 'abierta' || ['completar', 'relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar'].indexOf(it.tipo) >= 0) return '<div style="white-space:pre-wrap">' + esc(v) + '</div>';
     return esc(v);
   }
 
