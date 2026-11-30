@@ -186,6 +186,30 @@
   <div class="modal-fondo" id="m-importar" hidden>
     <div class="modal ancho">
       <h2>Importar examen con IA</h2>
+      <div class="ia-modos" role="tablist">
+        <button type="button" class="ia-modo activo" data-ia-modo="clave">✨ Con la IA del sistema</button>
+        <button type="button" class="ia-modo" data-ia-modo="externa">💬 Con tu propia IA (ChatGPT, Gemini, Claude)</button>
+      </div>
+      <div id="ia-panel-externa" hidden>
+        <p class="suave pequeno">No usa la cuota del sistema. Haces la conversión en tu propia cuenta de IA y pegas aquí el resultado. Las figuras no se recortan solas: las subes tú después.</p>
+        <ol class="ia-pasos">
+          <li><b>Copia las instrucciones</b> <button type="button" class="btn secundario chico" id="ia-copiar-prompt">📋 Copiar instrucciones</button></li>
+          <li>Abre <b>ChatGPT</b>, <b>Gemini</b> o <b>Claude</b>, adjunta tu <b>PDF</b> (o fotos), pega las instrucciones y envía.</li>
+          <li>Cuando termine, copia <b>todo</b> el bloque de código que te dé (casi siempre tiene un botón «Copiar código») y pégalo aquí:</li>
+        </ol>
+        <textarea class="entrada mono" id="ia-pegado" rows="8" spellcheck="false" placeholder='{"titulo": "…", "bloques": [ … ] }'></textarea>
+        <div class="ia-ext-pdf">
+          <div class="pequeno"><b>Opcional, si tu examen tiene imágenes:</b> agrega aquí <b>el mismo PDF</b> (o fotos) para recortar las figuras reales. Si no lo agregas, se usan los dibujos que haya hecho la IA.</div>
+          <label class="btn secundario chico" style="margin-top:6px">📎 Agregar PDF o fotos<input type="file" id="ia-archivos-ext" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden></label>
+          <span class="pequeno suave" id="ia-lista-ext"></span>
+        </div>
+        <div id="msg-ia-ext"></div>
+        <div class="acciones">
+          <button type="button" class="btn secundario" data-cerrar>Cancelar</button>
+          <button type="button" class="btn" id="ia-ext-ok">Convertir a examen</button>
+        </div>
+      </div>
+      <div id="ia-panel-clave">
       <p class="suave pequeno">Sube el examen en <b>PDF</b> o <b>fotos</b> de sus hojas (en orden). La IA lo convierte en preguntas que luego revisas y ajustas antes de guardar. Si tienes el examen en Word, guárdalo primero como PDF.</p>
       <div class="drop" id="ia-drop">
         <div><strong>Arrastra aquí tu PDF o tus fotos</strong> o haz clic para elegirlos</div>
@@ -201,6 +225,7 @@
       <div class="acciones">
         <button type="button" class="btn secundario" data-cerrar id="ia-cancelar">Cancelar</button>
         <button type="button" class="btn" id="ia-ok" disabled>✨ Convertir</button>
+      </div>
       </div>
     </div>
   </div>

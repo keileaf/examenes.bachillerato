@@ -527,17 +527,32 @@
     const lista = A.datos.incidencias.filter((i) => (!filtro || i.codigo === filtro) && (!solo || i.grave));
     const hoy = A.datos.incidencias.filter((i) => i.grave && new Date(i.fecha).toDateString() === new Date().toDateString()).length;
     $('cnt-inc').hidden = !hoy; $('cnt-inc').textContent = hoy;
-    let html = '<thead><tr><th>Hora</th><th>Código</th><th>Alumno</th><th>Evento</th><th>Detalle</th><th>Advertencias</th></tr></thead><tbody>';
-    if (!lista.length) html += '<tr><td colspan="6" class="vacio">Sin incidencias.</td></tr>';
+    let html = '<thead><tr><th>Hora</th><th>Código</th><th>Alumno</th><th>Evento</th><th>Detalle</th><th>Advertencias</th><th></th></tr></thead><tbody>';
+    if (!lista.length) html += '<tr><td colspan="7" class="vacio">Sin incidencias.</td></tr>';
+    const conBotones = {}; // los botones van solo en el renglón más reciente de cada alumno que sigue contestando
     lista.forEach((i) => {
+      let botones = '';
+      if (!conBotones[i.codigo]) {
+        conBotones[i.codigo] = true;
+        const c = A.datos.codigos.find((x) => x.codigo === i.codigo);
+        if (c && c.estado === 'EN_CURSO') {
+          if (c.bloqueado) botones += '<button class="btn chico" data-inc-acc="desbloquear" data-cod="' + esc(c.codigo) + '">🔓 Desbloquear</button>';
+          if (c.advertencias > 0) botones += '<button class="btn secundario chico" data-inc-acc="perdonar" data-cod="' + esc(c.codigo) + '" title="Si la salida no fue culpa del alumno">Quitar advertencia</button>';
+        }
+      }
       const t = TIPOS_INC[i.tipo] || [i.tipo, ''];
       html += '<tr class="' + (i.grave ? 'resaltar' : '') + '"><td class="mono pequeno">' + fechaHora(i.fecha) + ':' + String(new Date(i.fecha).getSeconds()).padStart(2, '0') + '</td>' +
         '<td class="mono">' + esc(i.codigo) + '</td><td>' + esc(i.alumno) + '</td>' +
         '<td class="' + (i.grave ? 'inc-grave' : '') + '">' + (i.grave ? '⚠ ' : '') + esc(t[0]) + '</td>' +
-        '<td class="pequeno suave">' + esc(i.detalle) + '</td><td>' + (i.grave ? i.advertencias_total : '') + '</td></tr>';
+        '<td class="pequeno suave">' + esc(i.detalle) + '</td><td>' + (i.grave ? i.advertencias_total : '') + '</td>' +
+        '<td class="inc-acc">' + botones + '</td></tr>';
     });
     $('tabla-inc').innerHTML = html + '</tbody>';
   }
+  $('tabla-inc').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-inc-acc]');
+    if (b) accionCodigo(b.dataset.incAcc, b.dataset.cod);
+  });
 
   // ───────────── Exámenes ─────────────
   function pintarCarpetas() {

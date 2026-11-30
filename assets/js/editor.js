@@ -868,10 +868,53 @@
   // ───────────── Importar con IA ─────────────
   const IA = { archivos: [], pdf: null, paginas: 0, trabajando: false, cancelado: false };
 
+  function modoImportar(modo) {
+    document.querySelectorAll('[data-ia-modo]').forEach((b) => b.classList.toggle('activo', b.dataset.iaModo === modo));
+    $('ia-panel-externa').hidden = modo !== 'externa';
+    $('ia-panel-clave').hidden = modo === 'externa';
+  }
+  document.querySelectorAll('[data-ia-modo]').forEach((b) => b.addEventListener('click', () => { if (!IA.trabajando) modoImportar(b.dataset.iaModo); }));
+
+  let promptExterno = '';
+  $('ia-copiar-prompt').addEventListener('click', async () => {
+    const btn = $('ia-copiar-prompt');
+    try {
+      if (!promptExterno) { cargando(btn, true, 'Preparando…'); promptExterno = (await P().api('iaPromptExterno', {})).prompt; }
+      try { await navigator.clipboard.writeText(promptExterno); }
+      catch (e) {
+        const ta = document.createElement('textarea'); ta.value = promptExterno; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      avisar('Instrucciones copiadas. Pégalas en tu IA junto con tu PDF.', 'ok', 5000);
+    } catch (err) { avisar(err.message, 'peligro', 5000); } finally { cargando(btn, false); btn.textContent = '📋 Copiar de nuevo'; }
+  });
+
+  $('ia-archivos-ext').addEventListener('change', (e) => { IA.archivos = []; IA.pdf = null; agregarArchivos(e.target.files); e.target.value = ''; });
+
+  $('ia-ext-ok').addEventListener('click', async () => {
+    const btn = $('ia-ext-ok');
+    $('msg-ia-ext').innerHTML = '';
+    cargando(btn, true, 'Convirtiendo…');
+    try {
+      const r = await P().api('examenImportarTexto', { texto: $('ia-pegado').value }, { espera: 60000 });
+      const conFigura = r.borrador.preguntas.filter((q) => q.figura_ext);
+      const paginas = {};
+      for (let k = 0; k < conFigura.length; k++) {
+        if ($('m-importar').hidden) return;
+        btn.textContent = 'Figura ' + (k + 1) + ' de ' + conFigura.length + '…';
+        await ponerFiguraExterna(conFigura[k], paginas);
+      }
+      r.borrador.preguntas.forEach((q) => { delete q.figura_ext; });
+      $('m-importar').hidden = true;
+      desdeBorrador(r.borrador);
+    } catch (err) {
+      $('msg-ia-ext').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
+    } finally { cargando(btn, false); }
+  });
+
   function importar() {
-    if (P().A.datos && P().A.datos.sesion && !P().A.datos.sesion.ia) {
-      avisar('La importación con IA aún no está configurada. Pide al administrador que ponga la clave de IA en la hoja Config.', 'peligro', 8000);
-    }
+    const sinIA = P().A.datos && P().A.datos.sesion && !P().A.datos.sesion.ia;
+    modoImportar(sinIA ? 'externa' : 'clave');
+    $('ia-pegado').value = ''; $('msg-ia-ext').innerHTML = ''; $('ia-lista-ext').textContent = '';
     IA.archivos = []; IA.pdf = null; IA.paginas = 0; IA.cancelado = false;
     $('ia-lista').innerHTML = ''; $('msg-ia').innerHTML = ''; $('ia-progreso').hidden = true;
     $('ia-ok').disabled = true; $('ia-ok').textContent = '✨ Convertir';
@@ -912,6 +955,7 @@
   }
 
   function pintarListaIA() {
+    $('ia-lista-ext').textContent = IA.archivos.length ? (IA.pdf ? '📄 ' + IA.archivos[0].name + ' · ' + IA.paginas + ' página(s)' : '🖼 ' + IA.archivos.length + ' foto(s)') : '';
     $('ia-lista').innerHTML = IA.archivos.map((f, i) => '<div class="ia-archivo"><span>' + (IA.pdf ? '📄' : '🖼') + ' ' + esc(f.name) +
       (IA.pdf ? ' · ' + IA.paginas + ' página' + (IA.paginas === 1 ? '' : 's') : ' · página ' + (i + 1)) + '</span>' +
       '<button class="ico-btn rojo" data-ia-quitar="' + i + '" title="Quitar">✕</button></div>').join('');
@@ -925,7 +969,7 @@
     IA.paginas = IA.archivos.length;
     pintarListaIA();
   });
-  function mensajeIA(t, tipo) { $('msg-ia').innerHTML = '<div class="mensaje ' + (tipo || 'error') + '">' + esc(t) + '</div>'; }
+  function mensajeIA(t, tipo) { $($('ia-panel-externa').hidden ? 'msg-ia' : 'msg-ia-ext').innerHTML = '<div class="mensaje ' + (tipo || 'error') + '">' + esc(t) + '</div>'; }
 
   let pdfJsPromesa = null;
   function cargarPdfJs() {
@@ -964,6 +1008,52 @@
     } catch (err) {
       q.avisos = (q.avisos || []).concat('El documento tiene una figura en esta pregunta y no se pudo recortar' + (err && err.codigo ? ' (' + err.message + ')' : '') + ': súbela con «Agregar imagen».');
     }
+  }
+
+  /** Figura que mandó la IA del docente: se recorta del PDF si lo adjuntó; si no, se usa el SVG que redibujó la IA. */
+  async function ponerFiguraExterna(q, paginas) {
+    const f = q.figura_ext;
+    const subir = async (img, nombre) => (await P().api('subirImagen', { archivo: { nombre, mime: img.mime, datos: img.datos } }, { espera: 60000, reintentos: 1 })).url;
+    try {
+      if (f.caja && IA.archivos.length) {
+        const i = Math.min(Math.max(1, f.pagina || 1), IA.paginas) - 1;
+        if (!paginas[i]) paginas[i] = await paginaComoImagen(i);
+        const recorte = await recortarFigura(paginas[i], f.caja);
+        if (recorte) {
+          q.imagen_url = await subir(recorte, 'figura-importada.jpg');
+          q.avisos = (q.avisos || []).concat('La figura se recortó de tu documento: revisa que esté completa (puedes cambiarla con «Agregar imagen»).');
+          return;
+        }
+      }
+      if (f.svg) {
+        q.imagen_url = await subir(await svgComoImagen(f.svg), 'figura-redibujada.png');
+        q.avisos = (q.avisos || []).concat('La IA redibujó esta figura: compárala con la original antes de aplicar el examen.');
+        return;
+      }
+      throw new Error('sin figura');
+    } catch (err) {
+      q.avisos = (q.avisos || []).concat('Esta pregunta lleva una figura' + (f.descripcion ? ' (' + f.descripcion + ')' : '') + ': súbela con «Agregar imagen».');
+    }
+  }
+
+  /** Convierte el SVG de la IA en una imagen PNG (así no se ejecuta nada del SVG y se ve igual en todos lados). */
+  async function svgComoImagen(svg) {
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const raiz = doc.documentElement;
+    if (!raiz || raiz.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) throw new Error('svg inválido');
+    if (!raiz.getAttribute('xmlns')) raiz.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const vb = (raiz.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+    let w = parseFloat(raiz.getAttribute('width')) || vb[2] || 600, h = parseFloat(raiz.getAttribute('height')) || vb[3] || 400;
+    const escala = Math.min(3, 1400 / w);
+    w = Math.round(w * escala); h = Math.round(h * escala);
+    raiz.setAttribute('width', w); raiz.setAttribute('height', h);
+    const im = await cargarImagen('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(raiz)));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(im, 0, 0, w, h);
+    return { mime: 'image/png', datos: c.toDataURL('image/png').split(',')[1] };
   }
 
   function cargarImagen(src) {
