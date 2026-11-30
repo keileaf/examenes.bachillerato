@@ -391,7 +391,7 @@
       .sort((a, b) => A.resExamen ? (a.apellidos + a.nombre).localeCompare(b.apellidos + b.nombre, 'es') : b.enviado - a.enviado);
     $('btn-analisis').disabled = !A.resExamen;
     const pendientesEx = A.resExamen && delExamen.some((r) => r.estado === 'POR_REVISAR');
-    $('btn-ia-abiertas').hidden = !(pendientesEx && A.datos.sesion && A.datos.sesion.ia);
+    $('btn-ia-abiertas').hidden = !(pendientesEx && A.datos.sesion && A.datos.sesion.iaCalifica);
     $('btn-pdfs').disabled = !A.resExamen;
     $('cnt-revisar').hidden = !porRevisar;
     $('cnt-revisar').textContent = porRevisar;

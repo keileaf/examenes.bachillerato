@@ -8,8 +8,11 @@
   const TIPOS = [
     ['opcion', 'Opción múltiple'], ['numerica', 'Respuesta numérica'], ['conjunto', 'Conjunto de números'],
     ['completar', 'Completar espacios'], ['relacionar', 'Relacionar columnas'], ['crucigrama', 'Crucigrama'],
-    ['abierta', 'Abierta (la califica la IA)'], ['codigo', 'Código · programación (lo califica la IA)']
+    ['abierta', 'Abierta (revisión manual)'], ['codigo', 'Código · programación (revisión manual)']
   ];
+  // Si en Config se activó IA_CALIFICAR_ABIERTAS, las abiertas y de código las califica la IA
+  const iaCalifica = () => !!(P().A.datos && P().A.datos.sesion && P().A.datos.sesion.iaCalifica);
+  const nombreTipo = (t) => (iaCalifica() && (t[0] === 'abierta' || t[0] === 'codigo') ? t[1].replace('revisión manual', t[0] === 'codigo' ? 'lo califica la IA' : 'la califica la IA') : t[1]);
   const COMPUESTOS = ['completar', 'relacionar', 'crucigrama'];
   function configInicial(tipo) {
     if (tipo === 'completar') return { modo: 'banco', distractores: [] };
@@ -219,7 +222,7 @@
     let h = '<div class="ed-preg' + (q.avisos && q.avisos.length ? ' con-avisos' : '') + '" data-b="' + bi + '" data-q="' + qi + '" id="ed-' + id + '">' +
       '<div class="ed-preg-cab"><span class="num">' + n + '</span>' +
       '<input class="entrada ed-inciso" data-q-campo="inciso" maxlength="12" placeholder="Inciso" value="' + esc(q.inciso) + '"' + dis(bloq) + '>' +
-      '<select class="entrada ed-tipo" data-q-campo="tipo"' + dis(bloq) + '>' + TIPOS.map((t) => '<option value="' + t[0] + '"' + (q.tipo === t[0] ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select>' +
+      '<select class="entrada ed-tipo" data-q-campo="tipo"' + dis(bloq) + '>' + TIPOS.map((t) => '<option value="' + t[0] + '"' + (q.tipo === t[0] ? ' selected' : '') + '>' + nombreTipo(t) + '</option>').join('') + '</select>' +
       '<label class="ed-pts"><input class="entrada" type="number" min="0.5" max="100" step="0.5" data-q-campo="puntos" value="' + esc(q.puntos) + '"' + dis(bloq) + '> pts</label>' +
       (bloq ? '' : '<div class="ed-iconos"><button class="ico-btn" data-acc="q-subir" title="Subir">↑</button><button class="ico-btn" data-acc="q-bajar" title="Bajar">↓</button>' +
         '<button class="ico-btn" data-acc="q-variar" title="Variar esta pregunta con IA">✨</button>' +
@@ -261,11 +264,11 @@
     } else if (q.tipo === 'crucigrama') {
       h += htmlConfigCrucigrama(q, bloq);
     } else if (q.tipo === 'codigo') {
-      h += '<div class="campo"><label>Solución modelo o qué debe hacer el programa · la IA la usa para calificar (el alumno no la ve)</label><textarea class="entrada mono" data-q-campo="respuesta" rows="5" maxlength="4000" spellcheck="false" wrap="off" placeholder="Ej. for i in range(1, 11):&#10;    print(i * 7)"' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
+      h += '<div class="campo"><label>Solución modelo o qué debe hacer el programa · ' + (iaCalifica() ? 'la IA la usa para calificar' : 'te sirve al revisarlo') + ' (el alumno no la ve)</label><textarea class="entrada mono" data-q-campo="respuesta" rows="5" maxlength="4000" spellcheck="false" wrap="off" placeholder="Ej. for i in range(1, 11):&#10;    print(i * 7)"' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
         '<span class="ayuda">El alumno escribe su código en un recuadro con letra de programación (la tecla Tab pone sangría). Si el examen no tiene candados, puede probarlo en Visual Studio Code y pegarlo.</span></div>';
     } else {
-      h += '<div class="campo"><label>Guía para calificar · la IA la usa para calificar al momento (el alumno no la ve)</label><textarea class="entrada" data-q-campo="respuesta" rows="2" maxlength="1000" placeholder="Ej. Debe mencionar las dos formas (extensión y comprensión) con un ejemplo de cada una. 2 puntos por cada forma."' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
-        '<span class="ayuda">Entre más clara la guía, más justa la calificación de la IA. Siempre puedes ajustarla después en Resultados.</span></div>';
+      h += '<div class="campo"><label>' + (iaCalifica() ? 'Guía para calificar · la IA la usa para calificar al momento' : 'Respuesta esperada o guía para revisar · la verás junto a la respuesta del alumno') + ' (el alumno no la ve)</label><textarea class="entrada" data-q-campo="respuesta" rows="2" maxlength="1000" placeholder="Ej. Debe mencionar las dos formas (extensión y comprensión) con un ejemplo de cada una. 2 puntos por cada forma."' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
+        '<span class="ayuda">' + (iaCalifica() ? 'Entre más clara la guía, más justa la calificación de la IA. Siempre puedes ajustarla después en Resultados.' : 'Esta pregunta no se califica sola: la revisas tú en Resultados › Revisar. Si la respuesta es una palabra, un número o una opción, mejor usa «Completar», «Respuesta numérica» u «Opción múltiple» para que se califique automáticamente.') + '</span></div>';
     }
     h += '<div class="campo ed-ayuda"><input class="entrada" data-q-campo="ayuda" maxlength="300" placeholder="Ayuda para el alumno (opcional), ej. «Escribe solo el resultado»" value="' + esc(q.ayuda) + '"' + dis(bloq) + '></div>';
     return h + '</div>';
@@ -330,7 +333,11 @@
     const huecos = (String(q.enunciado).match(/\[\[[^\]]+\]\]/g) || []).map((x) => x.slice(2, -2).split('|')[0]);
     let h = '<div class="ed-config"><div class="ed-lbl"><label>¿Cómo contesta el alumno?</label></div>' +
       '<label class="casilla compacta"><input type="radio" name="modo-' + q._uid + '" data-c="modo" value="banco"' + (c.modo === 'banco' ? ' checked' : '') + dis(bloq) + '> Arrastra palabras de un banco</label>' +
-      '<label class="casilla compacta"><input type="radio" name="modo-' + q._uid + '" data-c="modo" value="escribir"' + (c.modo !== 'banco' ? ' checked' : '') + dis(bloq) + '> Escribe la palabra (se acepta sin acentos ni mayúsculas)</label>';
+      '<label class="casilla compacta"><input type="radio" name="modo-' + q._uid + '" data-c="modo" value="escribir"' + (c.modo !== 'banco' ? ' checked' : '') + dis(bloq) + '> Escribe la palabra</label>';
+    if (c.modo !== 'banco') {
+      h += '<label class="casilla compacta" style="margin-left:24px"><input type="checkbox" data-c="estricto"' + (c.estricto ? ' checked' : '') + dis(bloq) + '> <b>Los acentos cuentan</b> (para ejercicios de ortografía o acentuación)</label>' +
+        '<div class="ayuda" style="margin-left:24px">' + (c.estricto ? 'Se exige la palabra con sus acentos; las mayúsculas no importan.' : 'Se acepta aunque el alumno no ponga acentos ni mayúsculas.') + '</div>';
+    }
     if (c.modo === 'banco') {
       h += '<div class="campo" style="margin-top:8px"><div class="ed-lbl"><label>Palabras distractoras del banco (separadas por comas)</label>' +
         (bloq ? '' : '<button type="button" class="btn secundario chico" data-acc="ia-distractores">✨ Sugerir con IA</button>') + '</div>' +
@@ -468,6 +475,7 @@
     } else if (t.dataset.c || t.dataset.par != null || t.dataset.pal != null) {
       q.config = q.config || configInicial(q.tipo);
       if (t.dataset.c === 'modo') { q.config.modo = t.value; marcarSucio(); pintar(); return; }
+      if (t.dataset.c === 'estricto') { q.config.estricto = t.checked; marcarSucio(); pintar(); return; }
       if (t.dataset.c === 'distractores') q.config.distractores = listaComas(t.value);
       else if (t.dataset.c === 'extras') q.config.extras = listaComas(t.value);
       else if (t.dataset.par != null) q.config.pares[Number(t.dataset.par)][Number(t.dataset.lado)] = t.value;
@@ -842,7 +850,7 @@
             return '<div class="opcion ' + (l === q.respuesta ? 'correcta-prev' : '') + '"><span class="letra">' + l.toLowerCase() + '</span><span>' + formato(o) + '</span></div>';
           }).join('') + '</div>';
         } else if (q.tipo === 'abierta' || q.tipo === 'codigo') {
-          resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.tipo === 'codigo' ? 'Código · solución modelo para la IA' : 'Abierta · guía para la IA') + '</b>' + (q.tipo === 'codigo' && q.respuesta ? bloqueCodigo(q.respuesta) : esc(q.respuesta || '—')) + '</div></div>';
+          resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.tipo === 'codigo' ? 'Código · solución modelo' : 'Abierta · respuesta esperada (revisión manual)') + '</b>' + (q.tipo === 'codigo' && q.respuesta ? bloqueCodigo(q.respuesta) : esc(q.respuesta || '—')) + '</div></div>';
         } else if (q.tipo === 'completar') {
           resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.config && q.config.modo === 'banco' ? 'Con banco de palabras' : 'El alumno escribe') + '</b>' +
             (q.config && q.config.modo === 'banco' && q.config.distractores.length ? 'Distractores: ' + esc(q.config.distractores.join(', ')) : '') + '</div></div>';

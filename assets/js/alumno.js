@@ -314,8 +314,9 @@
   function htmlCompletar(it) {
     const dadas = leerValor(it.id, []);
     const banco = it.modo === 'banco';
-    let h = '<div class="completar">' + it.partes.map((p) => {
-      if (p.t != null) return '<span class="cp-texto">' + esc(p.t) + '</span>';
+    let h = (it.estricto ? '<div class="nota-estricto">✍ En este ejercicio <b>sí cuentan los acentos</b>: escribe cada palabra con su ortografía correcta.</div>' : '') +
+      '<div class="completar">' + it.partes.map((p) => {
+      if (p.t != null) return '<span class="cp-texto">' + esc(p.t).replace(/\n/g, '<br>') + '</span>';
       const v = dadas[p.h] || '';
       if (!banco) return '<input class="hueco" data-h="' + p.h + '" value="' + esc(v) + '" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Espacio ' + (p.h + 1) + '" style="width:' + Math.max(7, Math.min(22, v.length + 3)) + 'ch">';
       return '<span class="hueco-drop' + (v ? ' lleno' : '') + '" data-h="' + p.h + '" tabindex="0" role="button" aria-label="Espacio ' + (p.h + 1) + '">' + (v ? esc(v) : '&nbsp;') + '</span>';
@@ -942,7 +943,7 @@
       $('prueba-res').innerHTML = '<div class="prueba-cal"><div><div class="suave pequeno">Calificación de la prueba</div><div class="prueba-num">' + r.calificacion.toFixed(1) + '</div>' +
         '<div class="suave">' + r.puntos + ' de ' + r.puntos_max + ' puntos</div></div>' +
         '<div class="pequeno suave">Así quedaría calificado un alumno con estas respuestas. ' +
-        (r.ia === 'OK' ? 'Las preguntas abiertas las calificó la IA.' : r.ia === 'ERROR' ? 'La IA no respondió; las abiertas quedaron pendientes.' : 'Sin IA configurada, las abiertas quedan pendientes para calificar a mano.') + '</div></div>' +
+        (r.ia === 'MANUAL' ? 'Las preguntas abiertas y de código no se califican solas: las revisas tú en Resultados › Revisar.' : r.ia === 'OK' ? 'Las preguntas abiertas las calificó la IA.' : r.ia === 'ERROR' ? 'La IA no respondió; las abiertas quedaron pendientes.' : 'Sin IA configurada, las abiertas quedan pendientes para calificar a mano.') + '</div></div>' +
         r.items.map((it) => {
           const m = marca[it.resultado] || ['', ''];
           return '<div class="prueba-item ' + m[1] + '"><div class="prueba-cab"><b>' + it.n + '.</b> <span class="prueba-enun">' + (it.inciso ? esc(it.inciso) + ' ' : '') + formato(it.enunciado || '') + '</span>' +
