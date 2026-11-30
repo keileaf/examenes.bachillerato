@@ -1,7 +1,7 @@
 /* Página del alumno: acceso con código, datos, reglas y examen con candados de seguridad. */
 (function () {
   'use strict';
-  const { llamar, Reloj, esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, avisar, cargando, formatoTiempo } = window.Comun;
+  const { inciso: verInciso, llamar, Reloj, esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, avisar, cargando, formatoTiempo } = window.Comun;
   const $ = (id) => document.getElementById(id);
   const CLAVE_SESION = 'examenSeguro.sesion';
   const CLAVE_RESP = 'examenSeguro.respuestas.';
@@ -279,7 +279,7 @@
   function htmlPregunta(it) {
     const valor = E.respuestas[it.id] == null ? '' : String(E.respuestas[it.id]);
     let cuerpo = '';
-    const etiqueta = it.inciso ? esc(it.inciso) + ' ' : '';
+    const etiqueta = verInciso(it.inciso) ? esc(verInciso(it.inciso)) + ' ' : '';
     if (it.tipo === 'opcion') {
       cuerpo = '<div class="opciones" role="radiogroup">' + it.opciones.map((o, i) => {
         const sel = valor === o.id;
@@ -946,7 +946,7 @@
         (r.ia === 'MANUAL' ? 'Las preguntas abiertas y de código no se califican solas: las revisas tú en Resultados › Revisar.' : r.ia === 'OK' ? 'Las preguntas abiertas las calificó la IA.' : r.ia === 'ERROR' ? 'La IA no respondió; las abiertas quedaron pendientes.' : 'Sin IA configurada, las abiertas quedan pendientes para calificar a mano.') + '</div></div>' +
         r.items.map((it) => {
           const m = marca[it.resultado] || ['', ''];
-          return '<div class="prueba-item ' + m[1] + '"><div class="prueba-cab"><b>' + it.n + '.</b> <span class="prueba-enun">' + (it.inciso ? esc(it.inciso) + ' ' : '') + formato(it.enunciado || '') + '</span>' +
+          return '<div class="prueba-item ' + m[1] + '"><div class="prueba-cab"><b>' + it.n + '.</b> <span class="prueba-enun">' + (verInciso(it.inciso) ? esc(verInciso(it.inciso)) + ' ' : '') + formato(it.enunciado || '') + '</span>' +
             '<span class="prueba-pts ' + m[1] + '">' + m[0] + ' ' + it.puntos + '/' + it.puntos_max + '</span></div>' +
             '<div class="prueba-resp"><div><b>Respuesta</b>' + (it.tipo === 'codigo' && it.respuesta_alumno ? bloqueCodigo(it.respuesta_alumno) : '<pre>' + esc(it.respuesta_alumno || '—') + '</pre>') + '</div>' +
             '<div><b>Correcta / guía</b>' + (it.tipo === 'codigo' && it.respuesta_correcta ? bloqueCodigo(it.respuesta_correcta) : '<pre>' + esc(it.respuesta_correcta || '—') + '</pre>') + '</div></div>' +

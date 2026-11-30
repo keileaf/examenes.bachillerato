@@ -1,7 +1,7 @@
 /* Editor de exámenes + importación con IA (PDF o fotos → preguntas). */
 (function () {
   'use strict';
-  const { esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, avisar, cargando } = window.Comun;
+  const { inciso: verInciso, esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, avisar, cargando } = window.Comun;
   const P = () => window.Panel;
   const $ = (id) => document.getElementById(id);
 
@@ -221,7 +221,7 @@
     if (COMPUESTOS.indexOf(q.tipo) >= 0 && !q.config) q.config = configInicial(q.tipo);
     let h = '<div class="ed-preg' + (q.avisos && q.avisos.length ? ' con-avisos' : '') + '" data-b="' + bi + '" data-q="' + qi + '" id="ed-' + id + '">' +
       '<div class="ed-preg-cab"><span class="num">' + n + '</span>' +
-      '<input class="entrada ed-inciso" data-q-campo="inciso" maxlength="12" placeholder="Inciso" value="' + esc(q.inciso) + '"' + dis(bloq) + '>' +
+      '<input class="entrada ed-inciso" data-q-campo="inciso" maxlength="12" placeholder="a)" title="Inciso opcional: solo la letra del subinciso (a, b, c…). El número de la pregunta lo pone el sistema." value="' + esc(q.inciso) + '"' + dis(bloq) + '>' +
       '<select class="entrada ed-tipo" data-q-campo="tipo"' + dis(bloq) + '>' + TIPOS.map((t) => '<option value="' + t[0] + '"' + (q.tipo === t[0] ? ' selected' : '') + '>' + nombreTipo(t) + '</option>').join('') + '</select>' +
       '<label class="ed-pts"><input class="entrada" type="number" min="0.5" max="100" step="0.5" data-q-campo="puntos" value="' + esc(q.puntos) + '"' + dis(bloq) + '> pts</label>' +
       (bloq ? '' : '<div class="ed-iconos"><button class="ico-btn" data-acc="q-subir" title="Subir">↑</button><button class="ico-btn" data-acc="q-bajar" title="Bajar">↓</button>' +
@@ -862,7 +862,7 @@
         } else {
           resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>Respuesta correcta</b>' + vistaRespuesta(q) + '</div></div>';
         }
-        html += '<div class="item-rev"><div class="top"><div class="enun"><b>' + n + '. ' + esc(q.inciso) + '</b> ' + previaEnunciado(q) + '</div><div class="pequeno suave">' + q.puntos + ' pts</div></div>' +
+        html += '<div class="item-rev"><div class="top"><div class="enun"><b>' + n + '. ' + esc(verInciso(q.inciso)) + '</b> ' + previaEnunciado(q) + '</div><div class="pequeno suave">' + q.puntos + ' pts</div></div>' +
           (q.imagen_url ? '<img src="' + esc(q.imagen_url) + '" style="max-width:100%;margin-top:8px;border-radius:6px">' : '') + resp + '</div>';
       });
     });

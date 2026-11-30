@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  const { esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, fechaHora } = window.Comun;
+  const { inciso: verInciso, esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, fechaHora } = window.Comun;
 
   const ANCHO = 816, ALTO = 1056, MARGEN = 44, PIE = 26, ESCALA = 2; // carta a 96 ppp
   const TIPOS_EXAMEN = { ADMISION: 'Examen de admisión', PERIODO_1: 'Primer periodo', PERIODO_2: 'Segundo periodo', PERIODO_3: 'Tercer periodo', SEMESTRAL: 'Examen semestral', OTRO: '' };
@@ -188,7 +188,7 @@
       const est = { CORRECTA: 'ok', INCORRECTA: 'mal', PARCIAL: 'parcial', POR_REVISAR: 'parcial', SIN_RESPUESTA: 'mal' }[it.resultado] || '';
       const marca = { ok: '✓', mal: '✗', parcial: '½' }[est] || '';
       h += '<div class="rp-q ' + est + '"><div class="rp-q-cab"><span class="rp-n">' + n + '</span><div class="rp-enun">' +
-        (it.inciso ? '<b>' + esc(it.inciso) + '</b> ' : '') + (it.enunciado ? formato(it.enunciado) : ({ relacionar: 'Relaciona las columnas.', crucigrama: 'Resuelve el crucigrama.' }[it.tipo] || '')) + '</div><div class="rp-pts ' + est + '">' + marca + ' ' + fmt(it.puntos) + '/' + fmt(it.puntos_max) + '</div></div>';
+        (verInciso(it.inciso) ? '<b>' + esc(verInciso(it.inciso)) + '</b> ' : '') + (it.enunciado ? formato(it.enunciado) : ({ relacionar: 'Relaciona las columnas.', crucigrama: 'Resuelve el crucigrama.' }[it.tipo] || '')) + '</div><div class="rp-pts ' + est + '">' + marca + ' ' + fmt(it.puntos) + '/' + fmt(it.puntos_max) + '</div></div>';
       if (it.imagen_url) {
         const src = await imagenIncrustada(rec, it.imagen_url);
         h += src ? '<img class="rp-img" src="' + src + '" alt="">' : '<div class="rp-falta-img">(Esta pregunta tiene una figura; consúltala en el examen en línea.)</div>';

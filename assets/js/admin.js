@@ -1,7 +1,7 @@
 /* Panel de administración: códigos, aplicación en vivo, resultados, incidencias y exámenes. */
 (function () {
   'use strict';
-  const { llamar, Reloj, esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, avisar, cargando, formatoTiempo, fechaHora, hora, haceCuanto } = window.Comun;
+  const { inciso: verInciso, llamar, Reloj, esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, avisar, cargando, formatoTiempo, fechaHora, hora, haceCuanto } = window.Comun;
   const $ = (id) => document.getElementById(id);
   const CLAVE_TOKEN = 'examenSeguro.admin';
 
@@ -470,7 +470,7 @@
       d.items.forEach((it) => {
         if (it.grupo !== grupo) { grupo = it.grupo; html += '<div class="titulo-grupo">' + esc(it.seccion) + ' — ' + esc(it.grupo) + '</div>'; }
         const editable = d.estado === 'ENVIADO';
-        html += '<div class="item-rev ' + esc(it.resultado) + '"><div class="top"><div class="enun">' + (it.inciso ? '<b>' + esc(it.inciso) + '</b> ' : '') + (it.enunciado ? formato(it.enunciado) : '<span class="suave">' + ({ relacionar: 'Relacionar columnas', crucigrama: 'Crucigrama' }[it.tipo] || '') + '</span>') + '</div>' +
+        html += '<div class="item-rev ' + esc(it.resultado) + '"><div class="top"><div class="enun">' + (verInciso(it.inciso) ? '<b>' + esc(verInciso(it.inciso)) + '</b> ' : '') + (it.enunciado ? formato(it.enunciado) : '<span class="suave">' + ({ relacionar: 'Relacionar columnas', crucigrama: 'Crucigrama' }[it.tipo] || '') + '</span>') + '</div>' +
           '<div class="pts-in">' + (editable ? '<input type="number" min="0" max="' + it.puntos_max + '" step="0.5" value="' + it.puntos + '" data-pid="' + esc(it.pregunta_id) + '" data-orig="' + it.puntos + '">' : it.puntos) + ' / ' + it.puntos_max + '</div></div>' +
           (it.imagen_url ? '<img class="figura-rev" src="' + esc(it.imagen_url) + '" alt="Figura de la pregunta" loading="lazy">' : '') +
           '<div class="resp"><div><b>Respuesta del alumno</b>' + textoRespuesta(it, it.respuesta_alumno) + '</div>' +
@@ -894,7 +894,7 @@
           } else {
             resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (it.tipo === 'abierta' || it.tipo === 'codigo' ? 'Guía para calificar' : 'Respuesta · tipo ' + it.tipo) + '</b>' + (it.tipo === 'codigo' ? bloqueCodigo(it.respuesta) : esc(it.respuesta)) + '</div></div>';
           }
-          html += '<div class="item-rev"><div class="top"><div class="enun"><b>' + n + '. ' + esc(it.inciso) + '</b> ' + formato(it.enunciado) + '</div><div class="pequeno suave">' + it.puntos + (it.puntos === 1 ? ' pt' : ' pts') + '</div></div>' +
+          html += '<div class="item-rev"><div class="top"><div class="enun"><b>' + n + '. ' + esc(verInciso(it.inciso)) + '</b> ' + formato(it.enunciado) + '</div><div class="pequeno suave">' + it.puntos + (it.puntos === 1 ? ' pt' : ' pts') + '</div></div>' +
             (it.imagen ? '<img src="' + esc(it.imagen) + '" style="max-width:100%;margin-top:8px">' : '') + resp + '</div>';
         });
       });

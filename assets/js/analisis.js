@@ -1,7 +1,7 @@
 /* Análisis de resultados por pregunta y por alumno + reportes PDF para enviar a cada alumno. */
 (function () {
   'use strict';
-  const { esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, avisar, cargando, fechaHora } = window.Comun;
+  const { inciso: verInciso, esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, avisar, cargando, fechaHora } = window.Comun;
   const P = () => window.Panel;
   const $ = (id) => document.getElementById(id);
   const sinLetra = (t) => String(t || '').replace(/^[A-H]\)\s*/, '');
@@ -39,7 +39,7 @@
       '<button data-orden="falladas" class="' + (orden === 'falladas' ? 'activo' : '') + '">Más falladas primero</button></div></div>' +
       '<p class="pequeno suave">Haz clic en una pregunta para ver qué contestaron los alumnos.</p><div class="an-preguntas">';
     lista.forEach((q) => {
-      h += '<details class="an-preg"><summary><span class="num">' + q.n + '</span><span class="an-enun">' + (q.inciso ? '<b>' + esc(q.inciso) + '</b> ' : '') + formato(q.enunciado) + '</span>' +
+      h += '<details class="an-preg"><summary><span class="num">' + q.n + '</span><span class="an-enun">' + (verInciso(q.inciso) ? '<b>' + esc(verInciso(q.inciso)) + '</b> ' : '') + formato(q.enunciado) + '</span>' +
         '<span class="an-barra"><i class="' + color(q.pct_aciertos) + '" style="width:' + Math.max(2, q.pct_aciertos) + '%"></i></span>' +
         '<span class="an-pct ' + color(q.pct_aciertos) + '">' + q.pct_aciertos + '%</span><span class="pequeno suave an-cuenta">' + q.correctas + '/' + q.total + '</span></summary>' +
         '<div class="an-detalle">' + detallePregunta(q) + '</div></details>';

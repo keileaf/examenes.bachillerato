@@ -338,5 +338,11 @@
     return html + enLinea(s.slice(ultimo));
   }
 
-  window.Comun = { formato, bloqueCodigo, resaltarCodigo, letrasCrucigrama, generarCrucigrama, llamar, ErrorApi, Reloj, dormir, esc, renderMate, latex, leerNumero, leerConjunto, avisar, cargando, formatoTiempo, fechaHora, hora, haceCuanto };
+  /** Inciso para mostrar: los números solos («3», «3.», «(3)») se omiten porque el sistema ya numera cada pregunta. */
+  function inciso(t) {
+    const s = String(t == null ? '' : t).trim();
+    return /^\(?\d+\s*[).:-]?$/.test(s) ? '' : s;
+  }
+
+  window.Comun = { inciso, formato, bloqueCodigo, resaltarCodigo, letrasCrucigrama, generarCrucigrama, llamar, ErrorApi, Reloj, dormir, esc, renderMate, latex, leerNumero, leerConjunto, avisar, cargando, formatoTiempo, fechaHora, hora, haceCuanto };
 })();
