@@ -9,13 +9,19 @@
     ['opcion', 'Opción múltiple'], ['numerica', 'Respuesta numérica'], ['conjunto', 'Conjunto de números'],
     ['completar', 'Completar espacios'], ['relacionar', 'Relacionar columnas'], ['clasificar', 'Clasificar · arrastrar a columnas'],
     ['lista', 'Tabla para llenar'], ['ordenar', 'Ordenar · arrastrar en orden'], ['crucigrama', 'Crucigrama'],
-    ['pseint', 'Algoritmo PSeInt · se ejecuta y califica solo'],
-    ['abierta', 'Abierta (revisión manual)'], ['codigo', 'Código · programación (revisión manual)']
+    ['abierta', 'Abierta (revisión manual)'], ['codigo', 'Código · programación (revisión manual)'],
+    ['pseint', 'Código · PSeInt (▶ Ejecutar y pruebas automáticas)']
   ];
   // Si en Config se activó IA_CALIFICAR_ABIERTAS, las abiertas y de código las califica la IA
   const iaCalifica = () => !!(P().A.datos && P().A.datos.sesion && P().A.datos.sesion.iaCalifica);
   const nombreTipo = (t) => (iaCalifica() && (t[0] === 'abierta' || t[0] === 'codigo') ? t[1].replace('revisión manual', t[0] === 'codigo' ? 'lo califica la IA' : 'la califica la IA') : t[1]);
-  const COMPUESTOS = ['completar', 'relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar', 'pseint'];
+  const COMPUESTOS = ['completar', 'relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar', 'pseint', 'codigo'];
+  const LENGUAJES = [['', 'Sin especificar'], ['pseint', 'PSeInt · ▶ Ejecutar y pruebas automáticas'], ['html', 'HTML y CSS · ▶ Ejecutar (vista de la página)'],
+    ['javascript', 'JavaScript · ▶ Ejecutar (consola)'], ['processing', 'Processing · botones de ayuda'], ['python', 'Python · botones de ayuda'], ['otro', 'Otro']];
+  function selectLenguaje(actual, bloq) {
+    return '<div class="campo ed-leng"><label>Lenguaje · el alumno tendrá botones de ayuda de ese lenguaje' + (['pseint', 'html', 'javascript'].indexOf(actual) >= 0 ? ' y ▶ Ejecutar' : '') + '</label>' +
+      '<select class="entrada" data-c="lenguaje"' + dis(bloq) + '>' + LENGUAJES.map((l) => '<option value="' + l[0] + '"' + (l[0] === actual ? ' selected' : '') + '>' + l[1] + '</option>').join('') + '</select></div>';
+  }
   function configInicial(tipo) {
     if (tipo === 'completar') return { modo: 'banco', distractores: [] };
     if (tipo === 'relacionar') return { pares: [['', ''], ['', ''], ['', '']], extras: [] };
@@ -24,6 +30,7 @@
     if (tipo === 'lista') return { columnas: [{ nombre: '', cantidad: 3, aceptadas: [] }, { nombre: '', cantidad: 3, aceptadas: [] }] };
     if (tipo === 'ordenar') return { elementos: [] };
     if (tipo === 'pseint') return { casos: [{ entradas: [], esperado: '' }, { entradas: [], esperado: '' }], plantilla: '' };
+    if (tipo === 'codigo') return { lenguaje: '', plantilla: '' };
     return null;
   }
   const FORMULAS = [
@@ -278,8 +285,13 @@
     } else if (q.tipo === 'pseint') {
       h += htmlConfigPseint(q, bloq);
     } else if (q.tipo === 'codigo') {
+      const cfg = q.config || (q.config = configInicial('codigo'));
+      h += selectLenguaje(cfg.lenguaje || '', bloq);
       h += '<div class="campo"><label>Solución modelo o qué debe hacer el programa · ' + (iaCalifica() ? 'la IA la usa para calificar' : 'te sirve al revisarlo') + ' (el alumno no la ve)</label><textarea class="entrada mono" data-q-campo="respuesta" rows="5" maxlength="4000" spellcheck="false" wrap="off" placeholder="Ej. for i in range(1, 11):&#10;    print(i * 7)"' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
-        '<span class="ayuda">El alumno escribe su código en un recuadro con letra de programación (la tecla Tab pone sangría). Si el examen no tiene candados, puede probarlo en Visual Studio Code y pegarlo.</span></div>';
+        '<span class="ayuda">El alumno escribe en un editor con colores' + (cfg.lenguaje ? ', botones de ayuda del lenguaje' : '') + (cfg.lenguaje === 'html' || cfg.lenguaje === 'javascript' ? ' y ▶ Ejecutar para probarlo sin salir del examen' : '') + '. Lo revisas tú en Resultados › Revisar.</span></div>' +
+        '<details style="margin-bottom:8px"><summary class="pequeno">Código inicial para el alumno (opcional)</summary>' +
+        '<textarea class="entrada mono" data-c="plantilla" rows="4" maxlength="3000" spellcheck="false" wrap="off"' + dis(bloq) + '>' + esc(cfg.plantilla || '') + '</textarea>' +
+        '<div class="ayuda">Si quieres que empiece con algo ya escrito (por ejemplo, el HTML al que le pondrá estilos).</div></details>';
     } else {
       h += '<div class="campo"><label>' + (iaCalifica() ? 'Guía para calificar · la IA la usa para calificar al momento' : 'Respuesta esperada o guía para revisar · la verás junto a la respuesta del alumno') + ' (el alumno no la ve)</label><textarea class="entrada" data-q-campo="respuesta" rows="2" maxlength="1000" placeholder="Ej. Debe mencionar las dos formas (extensión y comprensión) con un ejemplo de cada una. 2 puntos por cada forma."' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
         '<span class="ayuda">' + (iaCalifica() ? 'Entre más clara la guía, más justa la calificación de la IA. Siempre puedes ajustarla después en Resultados.' : 'Esta pregunta no se califica sola: la revisas tú en Resultados › Revisar. Si la respuesta es una palabra, un número o una opción, mejor usa «Completar», «Respuesta numérica» u «Opción múltiple» para que se califique automáticamente.') + '</span></div>';
@@ -303,7 +315,7 @@
         return '<li class="' + (ok ? 'ok' : '') + '"><b class="ed-sug-l">' + String.fromCharCode(97 + i) + ')</b> ' + formato(o) + (ok ? ' <b>✓</b>' : '') + '</li>';
       }).join('') + '</ul>';
     } else if (x.tipo === 'abierta' || x.tipo === 'codigo') {
-      h += x.respuesta ? '<div class="pequeno"><b>Respuesta modelo:</b> ' + (x.tipo === 'codigo' ? bloqueCodigo(x.respuesta) : esc(x.respuesta)) + '</div>' : '';
+      h += x.respuesta ? '<div class="pequeno"><b>Respuesta modelo:</b> ' + (x.tipo === 'codigo' ? bloqueCodigo(x.respuesta, x.config && x.config.lenguaje) : esc(x.respuesta)) + '</div>' : '';
     } else if (COMPUESTOS.indexOf(x.tipo) >= 0) {
       h += '<div class="pequeno">' + resumenConfig(x) + '</div>';
     } else {
@@ -450,10 +462,11 @@
 
   function htmlConfigPseint(q, bloq) {
     const c = q.config || (q.config = configInicial('pseint'));
-    return '<div class="ed-config">' +
+    return selectLenguaje('pseint', bloq) + '<div class="ed-config">' +
       '<div class="campo"><label>Tu solución en PSeInt (el alumno no la ve) · sirve para comprobar las pruebas y como guía al revisar</label>' +
       '<textarea class="entrada mono" data-q-campo="respuesta" rows="7" maxlength="4000" spellcheck="false" wrap="off" placeholder="Algoritmo Suma&#10;    Definir a, b Como Real&#10;    Escribir &quot;Dame un número:&quot;&#10;    Leer a&#10;    Escribir &quot;Dame otro:&quot;&#10;    Leer b&#10;    Escribir &quot;La suma es &quot;, a + b&#10;FinAlgoritmo"' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea></div>' +
-      '<label>Pruebas automáticas · con cada una se ejecuta el algoritmo del alumno</label>' +
+      '<label>Pruebas automáticas (opcional) · con cada una se ejecuta el algoritmo del alumno y se califica solo</label>' +
+      '<div class="ayuda" style="margin-bottom:4px">Si no pones pruebas, el alumno igual puede ejecutar su algoritmo, y tú lo revisas en Resultados › Revisar.</div>' +
       '<div class="ayuda" style="margin-bottom:6px">En <b>Datos</b> pon lo que se teclea en cada <code>Leer</code>, uno por renglón. En <b>Debe mostrar</b> pon solo el resultado (ej. <code>8</code>, <code>Par</code>, <code>1.41</code>): los mensajes del alumno no importan, y sin mayúsculas ni acentos. Con decimales se compara redondeando a esos decimales.</div>' +
       '<div class="ed-caso" style="font-size:.78rem;font-weight:700;color:var(--tinta-3)"><span>Datos (uno por renglón)</span><span>Debe mostrar</span><span></span></div>' +
       c.casos.map((k, i) => '<div class="ed-caso"><textarea class="entrada mono" data-caso="' + i + '" data-ck="entradas" rows="2" placeholder="3&#10;5"' + dis(bloq) + '>' + esc((k.entradas || []).join('\n')) + '</textarea>' +
@@ -471,7 +484,7 @@
   function probarPseint(q, cont) {
     const casos = (q.config.casos || []).filter((k) => k.esperado.trim() || k.entradas.length);
     if (!String(q.respuesta || '').trim()) { cont.innerHTML = '<span class="mal">Primero escribe tu solución.</span>'; return; }
-    if (!casos.length) { cont.innerHTML = '<span class="mal">Agrega al menos una prueba.</span>'; return; }
+    if (!casos.length) { cont.innerHTML = '<span>Sin pruebas: esta pregunta la revisarás tú.</span>'; return; }
     const r = PseInt.probarCasos(q.respuesta, casos, { limite: 100000 });
     cont.innerHTML = r.map((x, i) => '<div class="' + (x.ok ? 'ok' : 'mal') + '">' + (x.ok ? '✓' : '✗') + ' Prueba ' + (i + 1) + ': ' +
       esc(x.error ? x.error : 'escribió «' + x.salida.trim().split('\n').join(' ⏎ ').slice(0, 160) + '»' + (x.ok ? '' : ' y se esperaba «' + casos[i].esperado + '»')) + '</div>').join('');
@@ -616,13 +629,22 @@
     const pq = t.closest('.ed-preg');
     if (!pq) return;
     const q = ED.bloques[Number(pq.dataset.b)].preguntas[Number(pq.dataset.q)];
+    if (t.dataset.c === 'lenguaje') {
+      const l = t.value, plantilla = (q.config && q.config.plantilla) || '';
+      if (l === 'pseint' && q.tipo !== 'pseint') { q.tipo = 'pseint'; q.config = { casos: [{ entradas: [], esperado: '' }], plantilla: plantilla }; }
+      else if (l !== 'pseint' && q.tipo === 'pseint') { q.tipo = 'codigo'; q.config = { lenguaje: l, plantilla: plantilla }; }
+      else { q.config = q.config || configInicial(q.tipo); q.config.lenguaje = l; }
+      marcarSucio(); pintar();
+      return;
+    }
     if (t.dataset.qCampo === 'tipo') {
       const antes = q.tipo;
       q.tipo = t.value;
       if (q.tipo === 'opcion' && q.opciones.length < 2) q.opciones = ['', '', '', ''];
       if (COMPUESTOS.indexOf(q.tipo) >= 0 && (!q.config || antes !== q.tipo)) q.config = configInicial(q.tipo)
       if (COMPUESTOS.indexOf(q.tipo) >= 0 && COMPUESTOS.indexOf(antes) < 0 && Number(q.puntos) === 1) q.puntos = 3;
-      if (antes !== q.tipo) q.respuesta = '';
+      const esCod = (t) => t === 'codigo' || t === 'pseint';
+      if (antes !== q.tipo && !(esCod(antes) && esCod(q.tipo))) q.respuesta = '';
       marcarSucio(); pintar();
     } else if (t.dataset.accCambio === 'correcta') {
       q.respuesta = t.value;
@@ -907,7 +929,6 @@
           if ((q.config.elementos || []).length < 3) return err('escribe al menos 3 elementos para ordenar.');
         } else if (q.tipo === 'pseint') {
           const casos = (q.config.casos || []).filter((k) => String(k.esperado).trim() || k.entradas.length);
-          if (!casos.length) return err('agrega al menos una prueba (datos y lo que debe mostrar).');
           if (casos.some((k) => !String(k.esperado).trim())) return err('en cada prueba escribe lo que debe mostrar el algoritmo.');
         }
       }
@@ -988,7 +1009,7 @@
             return '<div class="opcion ' + (l === q.respuesta ? 'correcta-prev' : '') + '"><span class="letra">' + l.toLowerCase() + '</span><span>' + formato(o) + '</span></div>';
           }).join('') + '</div>';
         } else if (q.tipo === 'abierta' || q.tipo === 'codigo') {
-          resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.tipo === 'codigo' ? 'Código · solución modelo' : 'Abierta · respuesta esperada (revisión manual)') + '</b>' + (q.tipo === 'codigo' && q.respuesta ? bloqueCodigo(q.respuesta) : esc(q.respuesta || '—')) + '</div></div>';
+          resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.tipo === 'codigo' ? 'Código · solución modelo' : 'Abierta · respuesta esperada (revisión manual)') + '</b>' + (q.tipo === 'codigo' && q.respuesta ? bloqueCodigo(q.respuesta, q.config && q.config.lenguaje) : esc(q.respuesta || '—')) + '</div></div>';
         } else if (q.tipo === 'completar') {
           resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.config && q.config.modo === 'banco' ? 'Con banco de palabras' : 'El alumno escribe') + '</b>' +
             (q.config && q.config.modo === 'banco' && q.config.distractores.length ? 'Distractores: ' + esc(q.config.distractores.join(', ')) : '') + '</div></div>';

@@ -299,9 +299,9 @@
     } else if (it.tipo === 'ordenar') {
       cuerpo = htmlOrdenar(it);
     } else if (it.tipo === 'pseint') {
-      cuerpo = htmlPseint(it, valor);
+      cuerpo = htmlEditor(it, valor, 'pseint');
     } else if (it.tipo === 'codigo') {
-      cuerpo = '<textarea class="entrada codigo-resp" data-resp maxlength="4000" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" placeholder="Escribe aquí tu código… (la tecla Tab pone sangría)">' + esc(valor) + '</textarea>';
+      cuerpo = htmlEditor(it, valor, it.lenguaje || '');
     } else if (it.tipo === 'abierta') {
       cuerpo = '<textarea class="entrada" data-resp maxlength="2000" spellcheck="false" autocomplete="off" placeholder="Escribe tu respuesta…">' + esc(valor) + '</textarea>';
     } else {
@@ -417,50 +417,121 @@
     }));
   }
 
-  // ───────────── PSeInt: editor, paleta y ejecución ─────────────
-  const PALETA_PS = [
-    ['Algoritmo', 'Algoritmo mi_algoritmo\n    ¦\nFinAlgoritmo', 'Inicio y fin del algoritmo'],
-    ['Definir', 'Definir ¦ Como Real', 'Declarar variables (Entero, Real, Caracter, Logico)'],
-    ['Escribir', 'Escribir "¦"', 'Mostrar un mensaje o un valor'],
-    ['Leer', 'Leer ¦', 'Pedir un dato al usuario'],
-    ['Asignar  <-', ' <- ¦', 'Guardar un valor: suma <- a + b'],
-    ['Si-Entonces', 'Si ¦ Entonces\n    \nSiNo\n    \nFinSi', 'Decisión con SiNo y FinSi'],
-    ['Si (sin SiNo)', 'Si ¦ Entonces\n    \nFinSi', 'Decisión simple'],
-    ['Mientras', 'Mientras ¦ Hacer\n    \nFinMientras', 'Repite mientras se cumpla'],
-    ['Repetir', 'Repetir\n    ¦\nHasta Que ', 'Repite hasta que se cumpla'],
-    ['Para', 'Para i <- 1 Hasta ¦ Hacer\n    \nFinPara', 'Repite un número de veces'],
-    ['Según', 'Segun ¦ Hacer\n    1:\n        \n    De Otro Modo:\n        \nFinSegun', 'Varias opciones']
-  ];
-  const OPS_PS = [['RC( )', 'RC(¦)', 'Raíz cuadrada'], ['^', ' ^ ¦', 'Potencia'], ['MOD', ' MOD ¦', 'Residuo'], ['=', ' = ¦'], ['<>', ' <> ¦', 'Diferente'],
-    ['<=', ' <= ¦'], ['>=', ' >= ¦'], ['Y', ' Y ¦'], ['O', ' O ¦'], ['NO', 'NO ¦'], ['" "', '"¦"', 'Texto']];
-  const ABRE_BLOQUE_PS = /^\s*(algoritmo|proceso|si|sino|mientras|para|repetir|segun|subproceso|funcion|de\s+otro\s+modo)\b|\b(entonces|hacer)\s*$|:\s*$/i;
+  // ───────────── Editor de código (PSeInt, HTML y CSS, JavaScript, Processing, Python) ─────────────
+  const PALETAS = {
+    pseint: {
+      ins: [
+        ['Algoritmo', 'Algoritmo mi_algoritmo\n    ¦\nFinAlgoritmo', 'Inicio y fin del algoritmo'],
+        ['Definir', 'Definir ¦ Como Real', 'Declarar variables (Entero, Real, Caracter, Logico)'],
+        ['Escribir', 'Escribir "¦"', 'Mostrar un mensaje o un valor'],
+        ['Leer', 'Leer ¦', 'Pedir un dato al usuario'],
+        ['Asignar  <-', ' <- ¦', 'Guardar un valor: suma <- a + b'],
+        ['Si-Entonces', 'Si ¦ Entonces\n    \nSiNo\n    \nFinSi', 'Decisión con SiNo y FinSi'],
+        ['Si (sin SiNo)', 'Si ¦ Entonces\n    \nFinSi', 'Decisión simple'],
+        ['Mientras', 'Mientras ¦ Hacer\n    \nFinMientras', 'Repite mientras se cumpla'],
+        ['Repetir', 'Repetir\n    ¦\nHasta Que ', 'Repite hasta que se cumpla'],
+        ['Para', 'Para i <- 1 Hasta ¦ Hacer\n    \nFinPara', 'Repite un número de veces'],
+        ['Según', 'Segun ¦ Hacer\n    1:\n        \n    De Otro Modo:\n        \nFinSegun', 'Varias opciones']
+      ],
+      ops: [['RC( )', 'RC(¦)', 'Raíz cuadrada'], ['^', ' ^ ¦', 'Potencia'], ['MOD', ' MOD ¦', 'Residuo'], ['=', ' = ¦'], ['<>', ' <> ¦', 'Diferente'],
+        ['<=', ' <= ¦'], ['>=', ' >= ¦'], ['Y', ' Y ¦'], ['O', ' O ¦'], ['NO', 'NO ¦'], ['" "', '"¦"', 'Texto']],
+      opsTit: 'Operadores y funciones', inicial: 'Algoritmo mi_algoritmo\n    \nFinAlgoritmo', corre: true
+    },
+    html: {
+      ins: [
+        ['Página HTML', '<!DOCTYPE html>\n<html>\n<head>\n    <meta charset="UTF-8">\n    <title>¦</title>\n    <style>\n        \n    </style>\n</head>\n<body>\n    \n</body>\n</html>', 'Estructura completa con <style>'],
+        ['Título <h1>', '<h1>¦</h1>'], ['Párrafo <p>', '<p>¦</p>'], ['Enlace <a>', '<a href="¦"></a>'], ['Imagen <img>', '<img src="¦" alt="">'],
+        ['Lista <ul>', '<ul>\n    <li>¦</li>\n    <li></li>\n</ul>'], ['Tabla', '<table>\n    <tr>\n        <th>¦</th>\n        <th></th>\n    </tr>\n    <tr>\n        <td></td>\n        <td></td>\n    </tr>\n</table>'],
+        ['<div>', '<div class="¦">\n    \n</div>'], ['Botón', '<button>¦</button>'], ['Formulario', '<form>\n    <label>¦</label>\n    <input type="text">\n    <button>Enviar</button>\n</form>'],
+        ['<script>', '<script>\n    ¦\n</script>']
+      ],
+      ops: [['Regla CSS', '¦ {\n    \n}'], ['color', 'color: ¦;'], ['fondo', 'background-color: ¦;'], ['letra', 'font-size: ¦px;'], ['fuente', 'font-family: ¦;'],
+        ['margin', 'margin: ¦px;'], ['padding', 'padding: ¦px;'], ['borde', 'border: 1px solid ¦;'], ['centrar', 'text-align: center;¦'], ['flex', 'display: flex;\ngap: ¦px;'],
+        [':hover', '¦:hover {\n    \n}'], ['.clase', '.¦ {\n    \n}'], ['#id', '#¦ {\n    \n}']],
+      opsTit: 'CSS', inicial: '', corre: true
+    },
+    javascript: {
+      ins: [
+        ['let', 'let ¦ = ;'], ['const', 'const ¦ = ;'], ['console.log', 'console.log(¦);', 'Mostrar en la consola'], ['prompt', 'let dato = prompt("¦");', 'Pedir un texto'],
+        ['prompt número', 'let n = Number(prompt("¦"));', 'Pedir un número'], ['if / else', 'if (¦) {\n    \n} else {\n    \n}'], ['for', 'for (let i = 0; i < ¦; i++) {\n    \n}'],
+        ['while', 'while (¦) {\n    \n}'], ['function', 'function ¦() {\n    \n}'], ['arreglo', 'let lista = [¦];'], ['alert', 'alert(¦);']
+      ],
+      ops: [['===', ' === ¦'], ['!==', ' !== ¦'], ['&&', ' && ¦'], ['||', ' || ¦'], ['%', ' % ¦'], ['**', ' ** ¦'], ['++', '++¦'],
+        ['Math.sqrt', 'Math.sqrt(¦)'], ['Math.round', 'Math.round(¦)'], ['Math.random', 'Math.random()¦'], ['.length', '.length¦'], ['` ${} `', '`¦ ${}`']],
+      opsTit: 'Operadores y funciones', inicial: '', corre: true
+    },
+    processing: {
+      ins: [
+        ['setup()', 'void setup() {\n    size(400, 400);\n    ¦\n}'], ['draw()', 'void draw() {\n    background(255);\n    ¦\n}'],
+        ['ellipse', 'ellipse(¦, , 50, 50);'], ['rect', 'rect(¦, , 50, 50);'], ['line', 'line(¦, , , );'], ['triangle', 'triangle(¦, , , , , );'], ['text', 'text("¦", 20, 20);'],
+        ['if', 'if (¦) {\n    \n}'], ['for', 'for (int i = 0; i < ¦; i++) {\n    \n}'], ['mousePressed()', 'void mousePressed() {\n    ¦\n}'], ['keyPressed()', 'void keyPressed() {\n    ¦\n}']
+      ],
+      ops: [['fill', 'fill(¦);'], ['stroke', 'stroke(¦);'], ['noStroke', 'noStroke();¦'], ['background', 'background(¦);'], ['int', 'int ¦ = 0;'], ['float', 'float ¦ = 0;'],
+        ['mouseX', 'mouseX¦'], ['mouseY', 'mouseY¦'], ['width', 'width¦'], ['height', 'height¦'], ['random', 'random(¦)'], ['println', 'println(¦);']],
+      opsTit: 'Funciones', inicial: '', corre: false
+    },
+    python: {
+      ins: [
+        ['print', 'print(¦)'], ['input', 'dato = input("¦")'], ['input número', 'n = float(input("¦"))'], ['if / else', 'if ¦:\n    \nelse:\n    '], ['elif', 'elif ¦:\n    '],
+        ['for range', 'for i in range(¦):\n    '], ['while', 'while ¦:\n    '], ['def', 'def ¦():\n    '], ['lista', 'lista = [¦]'], ['import math', 'import math\n¦']
+      ],
+      ops: [['==', ' == ¦'], ['!=', ' != ¦'], ['and', ' and ¦'], ['or', ' or ¦'], ['not', 'not ¦'], ['%', ' % ¦'], ['**', ' ** ¦'], ['//', ' // ¦'],
+        ['math.sqrt', 'math.sqrt(¦)'], ['len', 'len(¦)'], ['int()', 'int(¦)'], ['f" "', 'f"¦ {}"']],
+      opsTit: 'Operadores y funciones', inicial: '', corre: false
+    }
+  };
+  const NOMBRE_LENG = { pseint: 'PSeInt', html: 'HTML y CSS', javascript: 'JavaScript', processing: 'Processing', python: 'Python' };
+  const ABRE_BLOQUE = {
+    pseint: /^\s*(algoritmo|proceso|si|sino|mientras|para|repetir|segun|subproceso|funcion|de\s+otro\s+modo)\b|\b(entonces|hacer)\s*$|:\s*$/i,
+    python: /:\s*$/,
+    html: /\{\s*$|<(?!\/|!|br|img|input|meta|link|hr)[a-z][\w-]*[^>]*>\s*$/i
+  };
 
-  function htmlPseint(it, valor) {
-    const codigo = valor !== '' ? valor : (it.plantilla || 'Algoritmo mi_algoritmo\n    \nFinAlgoritmo');
+  function htmlEditor(it, valor, lang) {
+    const pal = PALETAS[lang];
+    const codigo = valor !== '' ? valor : (it.plantilla || (pal ? pal.inicial : ''));
     const btn = (b, cls) => '<button type="button" class="' + cls + '" data-ins="' + esc(b[1]) + '"' + (b[2] ? ' title="' + esc(b[2]) + '"' : '') + '>' + esc(b[0]) + '</button>';
-    return '<div class="ps">' +
+    const corre = pal && pal.corre;
+    const ayuda = lang === 'pseint'
+      ? 'Escribe tu algoritmo (o usa los botones de la derecha) y pruébalo con ▶ Ejecutar las veces que quieras.' + (it.casos ? ' Al calificar se ejecuta con ' + it.casos + ' prueba' + (it.casos === 1 ? '' : 's') + ' con datos distintos.' : '')
+      : lang === 'html' ? 'Escribe tu página (HTML con su &lt;style&gt;) y presiona ▶ Ejecutar para verla abajo.'
+        : lang === 'javascript' ? 'Escribe tu programa y presiona ▶ Ejecutar. Lo que muestres con console.log o alert aparece en la consola; si usa prompt(), ahí mismo escribes el dato.'
+          : 'Escribe tu código (la tecla Tab pone sangría).' + (pal ? ' Los botones de la derecha insertan las instrucciones.' : '');
+    return '<div class="ps' + (pal ? '' : ' sin-paleta') + '" data-lang="' + esc(lang) + '">' +
       '<div class="ps-izq">' +
+      (lang && NOMBRE_LENG[lang] ? '<div class="ps-leng">' + NOMBRE_LENG[lang] + '</div>' : '') +
       '<div class="ps-editor"><div class="ps-gutter" aria-hidden="true"></div><div class="ps-area"><pre class="ps-res" aria-hidden="true"></pre>' +
-      '<textarea class="ps-codigo" data-resp spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" aria-label="Tu algoritmo en PSeInt">' + esc(codigo) + '</textarea></div></div>' +
-      '<div class="ps-consola-cab"><span>Consola</span><span class="ps-estado"></span></div>' +
-      '<div class="ps-consola" aria-live="polite"><div class="ps-ayuda">Presiona <b>▶ Ejecutar</b> para probar tu algoritmo. Si usa <b>Leer</b>, aquí escribes el dato y presionas Enter.</div></div>' +
+      '<textarea class="ps-codigo" data-resp maxlength="8000" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" placeholder="Escribe aquí tu código…" aria-label="Tu código">' + esc(codigo) + '</textarea></div></div>' +
+      (corre ? (lang === 'html' ? '<div class="ps-consola-cab"><span>Vista de tu página</span><span class="ps-estado"></span></div><div class="ps-vista"><div class="ps-ayuda">Presiona ▶ Ejecutar para ver tu página aquí.</div></div>' +
+        '<div class="ps-consola ps-consola-chica" hidden aria-live="polite"></div>'
+        : '<div class="ps-consola-cab"><span>Consola</span><span class="ps-estado"></span></div>' +
+        '<div class="ps-consola" aria-live="polite"><div class="ps-ayuda">Presiona <b>▶ Ejecutar</b> para probar tu ' + (lang === 'pseint' ? 'algoritmo. Si usa <b>Leer</b>' : 'programa. Si usa <b>prompt()</b>') + ', aquí escribes el dato y presionas Enter.</div></div>') : '') +
       '</div>' +
-      '<div class="ps-der">' +
-      '<button type="button" class="btn ps-ejecutar">▶ Ejecutar</button><button type="button" class="btn secundario ps-detener" hidden>■ Detener</button>' +
-      '<div class="ps-tit">Instrucciones</div><div class="ps-paleta">' + PALETA_PS.map((b) => btn(b, 'ps-ins')).join('') + '</div>' +
-      '<div class="ps-tit">Operadores y funciones</div><div class="ps-ops">' + OPS_PS.map((b) => btn(b, 'ps-op')).join('') + '</div>' +
-      '</div></div>' +
-      '<div class="ayuda-tipo">Escribe tu algoritmo (o usa los botones de la derecha) y pruébalo con ▶ Ejecutar las veces que quieras. Al calificar se ejecuta con ' +
-      (it.casos ? it.casos + ' prueba' + (it.casos === 1 ? '' : 's') : 'varias pruebas') + ' con datos distintos.</div>';
+      (pal ? '<div class="ps-der">' +
+        (corre ? '<button type="button" class="btn ps-ejecutar">▶ Ejecutar</button><button type="button" class="btn secundario ps-detener" hidden>■ Detener</button>' : '') +
+        '<div class="ps-tit">Instrucciones</div><div class="ps-paleta">' + pal.ins.map((b) => btn(b, 'ps-ins')).join('') + '</div>' +
+        '<div class="ps-tit">' + esc(pal.opsTit) + '</div><div class="ps-ops">' + pal.ops.map((b) => btn(b, 'ps-op')).join('') + '</div>' +
+        '</div>' : '') +
+      '</div><div class="ayuda-tipo">' + ayuda + '</div>';
   }
 
-  function conectarPseint(caja, it) {
+  /** Evita que un ciclo infinito congele la página: corta los ciclos que tardan más de 3 s. */
+  function protegerCiclos(js) {
+    return String(js).replace(/\b(for|while)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{/g, (m) => m + ' if (__lp()) break;')
+      .replace(/\bdo\s*\{/g, (m) => m + ' if (__lp()) break;');
+  }
+  const SHIM_JS = 'const __s=Date.now();const __f=(v)=>{try{return typeof v==="string"?v:(v&&typeof v==="object"?JSON.stringify(v):String(v))}catch(e){return String(v)}};' +
+    'const __lp=()=>{if(Date.now()-__s>3000)throw new Error("El programa tardó demasiado: ¿un ciclo que nunca termina?");return false;};';
+
+  function conectarEditor(caja, it, lang) {
     const ta = caja.querySelector('.ps-codigo'), res = caja.querySelector('.ps-res'), gut = caja.querySelector('.ps-gutter');
     const con = caja.querySelector('.ps-consola'), estado = caja.querySelector('.ps-estado');
     const bEj = caja.querySelector('.ps-ejecutar'), bDet = caja.querySelector('.ps-detener');
+    const vista = caja.querySelector('.ps-vista');
+    const lengResaltar = lang === 'otro' ? '' : lang;
     let lineaErr = 0;
     const pintar = () => {
-      res.innerHTML = Comun.resaltarCodigo(ta.value + '\n', 'pseint');
+      res.innerHTML = Comun.resaltarCodigo(ta.value + '\n', lengResaltar);
       const n = ta.value.split('\n').length;
       let h = '';
       for (let i = 1; i <= n; i++) h += '<span' + (i === lineaErr ? ' class="err"' : '') + '>' + i + '</span>';
@@ -471,11 +542,12 @@
     const cambio = () => { lineaErr = 0; responder(it.id, ta.value, caja); pintar(); };
     ta.addEventListener('scroll', sincronizar);
     ta.addEventListener('input', cambio);
-    const poner = (antes, sel, despues, nuevo, cursor) => {
+    const poner = (antes, despues, nuevo, cursor) => {
       ta.value = antes + nuevo + despues;
       ta.selectionStart = ta.selectionEnd = cursor;
       cambio();
     };
+    const abre = ABRE_BLOQUE[lang] || /[{(\[]\s*$/;
     ta.addEventListener('keydown', (e) => {
       const i = ta.selectionStart, j = ta.selectionEnd, v = ta.value;
       if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -483,16 +555,16 @@
         if (e.shiftKey) {
           const ini = v.lastIndexOf('\n', i - 1) + 1;
           const quitar = (v.slice(ini, ini + 4).match(/^ {1,4}/) || [''])[0].length;
-          if (quitar) poner(v.slice(0, ini), '', v.slice(ini + quitar), '', Math.max(ini, i - quitar));
-        } else poner(v.slice(0, i), '', v.slice(j), '    ', i + 4);
-      } else if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        // Sangría automática: igual que la línea actual, y un nivel más después de Si/Mientras/Para…
+          if (quitar) poner(v.slice(0, ini), v.slice(ini + quitar), '', Math.max(ini, i - quitar));
+        } else poner(v.slice(0, i), v.slice(j), '    ', i + 4);
+      } else if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+        // Sangría automática: igual que la línea actual, y un nivel más al abrir un bloque
         e.preventDefault();
         const ini = v.lastIndexOf('\n', i - 1) + 1;
         const linea = v.slice(ini, i);
         let sang = (linea.match(/^\s*/) || [''])[0];
-        if (ABRE_BLOQUE_PS.test(linea.replace(/\/\/.*$/, ''))) sang += '    ';
-        poner(v.slice(0, i), '', v.slice(j), '\n' + sang, i + 1 + sang.length);
+        if (abre.test(linea.replace(/\/\/.*$/, ''))) sang += '    ';
+        poner(v.slice(0, i), v.slice(j), '\n' + sang, i + 1 + sang.length);
       }
     });
     caja.querySelectorAll('[data-ins]').forEach((b) => b.addEventListener('click', () => {
@@ -503,53 +575,40 @@
       const k = t.indexOf('¦');
       t = t.replace('¦', '');
       ta.focus();
-      poner(v.slice(0, i), '', v.slice(j), t, i + (k >= 0 ? k : t.length));
+      poner(v.slice(0, i), v.slice(j), t, i + (k >= 0 ? k : t.length));
     }));
+    pintar();
+    if (!bEj) return;
 
-    // Ejecución paso a paso: el intérprete se detiene en cada «Leer» y espera el dato
-    let maq = null, lineaAct = null;
-    const escribirTexto = (t, clase) => {
+    // ── Consola compartida ──
+    let lineaAct = null, detener = null;
+    const escribirTexto = (t, clase, destino) => {
+      const c = destino || con;
       const partes = String(t).split('\n');
       partes.forEach((parte, k) => {
         if (k === partes.length - 1 && k > 0 && parte === '') return;
-        if (k > 0 || !lineaAct) { lineaAct = document.createElement('div'); lineaAct.className = 'ps-l' + (clase ? ' ' + clase : ''); con.appendChild(lineaAct); }
+        if (k > 0 || !lineaAct || clase) { lineaAct = document.createElement('div'); lineaAct.className = 'ps-l' + (clase ? ' ' + clase : ''); c.appendChild(lineaAct); }
         lineaAct.appendChild(document.createTextNode(parte));
       });
-      if (String(t).endsWith('\n')) lineaAct = null;
-      con.scrollTop = con.scrollHeight;
+      if (String(t).endsWith('\n') || clase) lineaAct = null;
+      c.scrollTop = c.scrollHeight;
     };
-    const terminar = (msg, clase) => {
-      maq = null;
-      if (lineaAct) lineaAct = null;
-      if (msg) escribirTexto(msg + '\n', clase);
-      estado.textContent = '';
+    const marcarError = (linea) => { if (linea > 0) { lineaErr = linea; pintar(); } };
+    const terminar = (msg, clase, destino) => {
+      if (detener) { const d = detener; detener = null; d(); }
+      lineaAct = null;
+      if (msg) escribirTexto(msg + '\n', clase, destino);
+      if (estado) estado.textContent = '';
       bEj.hidden = false; bDet.hidden = true;
       caja.querySelectorAll('.ps-in').forEach((x) => x.remove());
     };
-    const avanzar = (dato) => {
-      try {
-        let r = maq.next(dato);
-        while (!r.done) {
-          const ev = r.value;
-          if (ev.tipo === 'salida') { escribirTexto(ev.texto); r = maq.next(); }
-          else if (ev.tipo === 'limpiar') { con.innerHTML = ''; lineaAct = null; r = maq.next(); }
-          else { pedirDato(ev.nombre); return; }
-        }
-        terminar('— Fin del algoritmo —', 'ps-fin');
-      } catch (e) {
-        if (e.linea) { lineaErr = e.linea; pintar(); }
-        terminar('⚠ ' + e.message, 'ps-err');
-      }
-    };
-    const pedirDato = (nombre) => {
+    const pedirDato = (nombre, seguir) => {
       estado.textContent = 'Esperando un dato…';
-      const fila = document.createElement('div');
-      fila.className = 'ps-l ps-pide';
       const inp = document.createElement('input');
       inp.className = 'ps-in'; inp.autocomplete = 'off'; inp.spellcheck = false;
-      inp.setAttribute('aria-label', 'Dato para ' + nombre); inp.placeholder = nombre + ' → escribe y presiona Enter';
-      (lineaAct || con).appendChild(lineaAct ? inp : fila);
-      if (!lineaAct) fila.appendChild(inp);
+      inp.setAttribute('aria-label', 'Dato'); inp.placeholder = (nombre ? nombre + ' → ' : '') + 'escribe y presiona Enter';
+      if (lineaAct) lineaAct.appendChild(inp);
+      else { const fila = document.createElement('div'); fila.className = 'ps-l ps-pide'; fila.appendChild(inp); con.appendChild(fila); }
       con.scrollTop = con.scrollHeight;
       inp.focus();
       inp.addEventListener('keydown', (e) => {
@@ -560,20 +619,95 @@
         inp.replaceWith(eco);
         lineaAct = null;
         estado.textContent = 'Ejecutando…';
-        avanzar(v);
+        seguir(v);
       });
     };
-    bEj.addEventListener('click', () => {
-      con.innerHTML = ''; lineaAct = null; lineaErr = 0; pintar();
-      try { maq = PseInt.crearMaquina(PseInt.analizar(ta.value), { limite: 300000 }); } catch (e) {
-        if (e.linea) { lineaErr = e.linea; pintar(); }
-        terminar('⚠ ' + e.message, 'ps-err'); return;
-      }
-      bEj.hidden = true; bDet.hidden = false; estado.textContent = 'Ejecutando…';
-      avanzar(undefined);
-    });
+    const empezar = () => {
+      lineaErr = 0; pintar(); lineaAct = null;
+      bEj.hidden = true; bDet.hidden = false;
+      if (estado) estado.textContent = 'Ejecutando…';
+    };
     bDet.addEventListener('click', () => terminar('— Detenido —', 'ps-fin'));
-    pintar();
+
+    if (lang === 'pseint') {
+      // El intérprete se detiene en cada «Leer» y espera el dato
+      let maq = null;
+      const avanzar = (dato) => {
+        try {
+          let r = maq.next(dato);
+          while (!r.done) {
+            const ev = r.value;
+            if (ev.tipo === 'salida') { escribirTexto(ev.texto); r = maq.next(); }
+            else if (ev.tipo === 'limpiar') { con.innerHTML = ''; lineaAct = null; r = maq.next(); }
+            else { pedirDato(ev.nombre, avanzar); return; }
+          }
+          terminar('— Fin del algoritmo —', 'ps-fin');
+        } catch (e) { marcarError(e.linea); terminar('⚠ ' + e.message, 'ps-err'); }
+      };
+      bEj.addEventListener('click', () => {
+        con.innerHTML = ''; empezar();
+        try { maq = PseInt.crearMaquina(PseInt.analizar(ta.value), { limite: 300000 }); } catch (e) { marcarError(e.linea); terminar('⚠ ' + e.message, 'ps-err'); return; }
+        detener = () => { maq = null; };
+        avanzar(undefined);
+      });
+    } else if (lang === 'javascript') {
+      // Se ejecuta en un Worker (si se cicla, se corta). Para prompt() se vuelve a correr con los datos que ya se dieron.
+      const ejecutar = (datos, yaMostrados) => {
+        const pre = SHIM_JS + 'const __d=' + JSON.stringify(datos) + ';let __i=0;const __m=(t,x)=>postMessage({t:t,x:x});' +
+          'console.log=(...a)=>__m("log",a.map(__f).join(" "));console.info=console.log;console.warn=(...a)=>__m("warn",a.map(__f).join(" "));console.error=(...a)=>__m("err",a.map(__f).join(" "));' +
+          'self.alert=(m)=>__m("log",m===undefined?"":__f(m));self.prompt=(m)=>{if(__i<__d.length){const v=__d[__i++];__m("pide",[m===undefined?"":__f(m),v]);return v;}__m("falta",m===undefined?"":__f(m));throw "__FALTA__";};' +
+          'self.document={write:(...a)=>__m("log",a.join("")),getElementById:()=>{throw new Error("En JavaScript de consola no hay página: usa console.log")},querySelector:()=>{throw new Error("En JavaScript de consola no hay página: usa console.log")}};\n';
+        const cuerpo = 'try{\n' + protegerCiclos(ta.value) + '\n}catch(e){if(e!=="__FALTA__"){let l=0;const m=String(e&&e.stack||"").match(/:(\\d+):\\d+\\)?\\s*(\\n|$)/);if(m)l=Number(m[1])-2;__m("err",[String(e&&e.message||e),l]);}}finally{__m("fin")}';
+        const url = URL.createObjectURL(new Blob([pre + cuerpo], { type: 'text/javascript' }));
+        const w = new Worker(url);
+        let vistos = 0;
+        const reloj = setTimeout(() => { w.terminate(); terminar('⚠ El programa tardó demasiado: ¿un ciclo que nunca termina?', 'ps-err'); }, 5000);
+        detener = () => { clearTimeout(reloj); w.terminate(); URL.revokeObjectURL(url); };
+        const mostrar = (fn) => { vistos++; if (vistos > yaMostrados) fn(); };
+        w.onmessage = (e) => {
+          const { t, x } = e.data;
+          if (t === 'log') mostrar(() => escribirTexto(x + '\n'));
+          else if (t === 'warn') mostrar(() => escribirTexto(x + '\n', 'ps-aviso'));
+          else if (t === 'err' && Array.isArray(x)) { marcarError(x[1]); terminar('⚠ ' + (x[1] > 0 ? 'Línea ' + x[1] + ': ' : '') + x[0], 'ps-err'); }
+          else if (t === 'err') mostrar(() => escribirTexto(x + '\n', 'ps-err'));
+          else if (t === 'pide') mostrar(() => { escribirTexto(x[0] + ' '); const s = document.createElement('span'); s.className = 'ps-eco'; s.textContent = x[1]; (lineaAct || con).appendChild(s); lineaAct = null; });
+          else if (t === 'falta') {
+            const total = vistos;
+            if (detener) { detener(); detener = null; }
+            escribirTexto(x + ' ');
+            pedirDato('', (v) => { datos.push(v); ejecutar(datos, total + 1); });
+          } else if (t === 'fin') terminar('— Fin del programa —', 'ps-fin');
+        };
+        w.onerror = (e) => { e.preventDefault(); const l = (e.lineno || 0) - 2; marcarError(l); terminar('⚠ ' + (l > 0 ? 'Línea ' + l + ': ' : '') + (e.message || 'error').replace(/^Uncaught /, ''), 'ps-err'); };
+      };
+      bEj.addEventListener('click', () => { con.innerHTML = ''; empezar(); ejecutar([], 0); });
+    } else if (lang === 'html') {
+      // Vista de la página en un marco aislado (sin acceso al examen); los enlaces no navegan
+      const chica = caja.querySelector('.ps-consola-chica');
+      let marco = null;
+      window.addEventListener('message', (e) => {
+        if (!marco || e.source !== marco.contentWindow || !e.data || !e.data.__vista) return;
+        chica.hidden = false;
+        escribirTexto(e.data.x + '\n', e.data.t === 'err' ? 'ps-err' : (e.data.t === 'aviso' ? 'ps-fin' : ''), chica);
+      });
+      bEj.addEventListener('click', () => {
+        chica.innerHTML = ''; chica.hidden = true;
+        const shim = '<script>' + SHIM_JS + '(function(){const __m=(t,x)=>parent.postMessage({__vista:1,t:t,x:x},"*");' +
+          'console.log=(...a)=>__m("log",a.map(__f).join(" "));console.error=(...a)=>__m("err",a.map(__f).join(" "));window.alert=(m)=>__m("log",__f(m));window.prompt=(m)=>{__m("aviso","prompt() no funciona en la vista; usa un <input>.");return "";};' +
+          'window.onerror=(msg,s,l)=>{__m("err",String(msg).replace(/^Uncaught (Error: )?/,"")+(l?" (línea "+l+" de la página)":""));return true;};document.addEventListener("click",(e)=>{const a=e.target.closest&&e.target.closest("a[href]");if(a&&!/^#/.test(a.getAttribute("href"))){e.preventDefault();__m("aviso","(Los enlaces no se abren dentro del examen)");}},true);' +
+          'document.addEventListener("submit",(e)=>{e.preventDefault();__m("aviso","(El formulario se envió; en el examen no va a ningún lado)");},true);})();<\/script>';
+        let pagina = ta.value.replace(/(<script\b(?![^>]*\bsrc=)[^>]*>)([\s\S]*?)(<\/script>)/gi, (m, a, b, c) => a + protegerCiclos(b) + c);
+        if (/<head[^>]*>/i.test(pagina)) pagina = pagina.replace(/<head[^>]*>/i, (m) => m + shim);
+        else if (/<!doctype[^>]*>/i.test(pagina)) pagina = pagina.replace(/<!doctype[^>]*>/i, (m) => m + shim);
+        else pagina = shim + pagina;
+        marco = document.createElement('iframe');
+        marco.className = 'ps-marco';
+        marco.setAttribute('sandbox', 'allow-scripts');
+        marco.setAttribute('title', 'Vista de tu página');
+        marco.srcdoc = pagina;
+        vista.innerHTML = ''; vista.appendChild(marco);
+      });
+    }
   }
 
   // ───────────── Clasificar (arrastrar fichas a columnas) ─────────────
@@ -763,7 +897,8 @@
       if (tipo === 'clasificar') { conectarClasificar(caja, it); return; }
       if (tipo === 'lista') { conectarLista(caja, it); return; }
       if (tipo === 'ordenar') { conectarOrdenar(caja, it); return; }
-      if (tipo === 'pseint') { conectarPseint(caja, it); return; }
+      if (tipo === 'pseint') { conectarEditor(caja, it, 'pseint'); return; }
+      if (tipo === 'codigo') { conectarEditor(caja, it, it.lenguaje || ''); return; }
       if (tipo === 'opcion') {
         caja.querySelectorAll('input[type=radio]').forEach((r) => r.addEventListener('change', () => {
           caja.querySelectorAll('.opcion').forEach((o) => o.classList.toggle('sel', o.querySelector('input').checked));
@@ -1238,8 +1373,8 @@
           const m = marca[it.resultado] || ['', ''];
           return '<div class="prueba-item ' + m[1] + '"><div class="prueba-cab"><b>' + it.n + '.</b> <span class="prueba-enun">' + (verInciso(it.inciso) ? esc(verInciso(it.inciso)) + ' ' : '') + formato(it.enunciado || '') + '</span>' +
             '<span class="prueba-pts ' + m[1] + '">' + m[0] + ' ' + it.puntos + '/' + it.puntos_max + '</span></div>' +
-            '<div class="prueba-resp"><div><b>Respuesta</b>' + (it.tipo === 'codigo' && it.respuesta_alumno ? bloqueCodigo(it.respuesta_alumno) : '<pre>' + esc(it.respuesta_alumno || '—') + '</pre>') + '</div>' +
-            '<div><b>Correcta / guía</b>' + (it.tipo === 'codigo' && it.respuesta_correcta ? bloqueCodigo(it.respuesta_correcta) : '<pre>' + esc(it.respuesta_correcta || '—') + '</pre>') + '</div></div>' +
+            '<div class="prueba-resp"><div><b>Respuesta</b>' + ((it.tipo === 'codigo' || it.tipo === 'pseint') && it.respuesta_alumno ? bloqueCodigo(it.respuesta_alumno.split('\n\n— Pruebas —\n')[0], it.lenguaje) + (it.respuesta_alumno.split('\n\n— Pruebas —\n')[1] ? '<pre>' + esc(it.respuesta_alumno.split('\n\n— Pruebas —\n')[1]) + '</pre>' : '') : '<pre>' + esc(it.respuesta_alumno || '—') + '</pre>') + '</div>' +
+            '<div><b>Correcta / guía</b>' + ((it.tipo === 'codigo' || (it.tipo === 'pseint' && !/\nPruebas:\n/.test(it.respuesta_correcta))) && it.respuesta_correcta ? bloqueCodigo(it.respuesta_correcta, it.lenguaje) : '<pre>' + esc(it.respuesta_correcta || '—') + '</pre>') + '</div></div>' +
             (it.nota ? '<div class="prueba-nota">🤖 ' + esc(it.nota) + '</div>' : '') + '</div>';
         }).join('');
       renderMate($('prueba-res'));

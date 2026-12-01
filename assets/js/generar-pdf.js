@@ -193,7 +193,7 @@
         const src = await imagenIncrustada(rec, it.imagen_url);
         h += src ? '<img class="rp-img" src="' + src + '" alt="">' : '<div class="rp-falta-img">(Esta pregunta tiene una figura; consúltala en el examen en línea.)</div>';
       }
-      if (it.tipo === 'pseint' && it.respuesta_alumno) h += '<div class="rp-codigo">' + bloqueCodigo(String(it.respuesta_alumno).split('\n\n— Pruebas —\n')[0], 'pseint') + '</div>';
+      if (it.tipo === 'pseint' && it.respuesta_alumno && it.detalle && it.detalle.length) h += '<div class="rp-codigo">' + bloqueCodigo(String(it.respuesta_alumno).split('\n\n— Pruebas —\n')[0], 'pseint') + '</div>';
       if (it.detalle && it.detalle.length) {
         h += '<table class="rp-det"><tbody>' + it.detalle.map((x) => '<tr class="' + (x.ok ? 'ok' : 'mal') + '"><td class="rp-det-et">' + esc(x.etiqueta) + '</td>' +
           '<td><span class="' + (x.ok ? 'ok' : 'mal') + '">' + (x.ok ? '✓ ' : '✗ ') + (x.dado ? esc(x.dado) : '<span class="rp-suave">sin respuesta</span>') + '</span>' +
@@ -206,8 +206,8 @@
           const tag = elegida ? (correcta ? '<span class="rp-tag ok">Tu respuesta ✓</span>' : '<span class="rp-tag mal">Tu respuesta ✗</span>') : (correcta ? '<span class="rp-tag ok">Correcta</span>' : '');
           return '<li class="' + clase + '"><span class="rp-letra">' + l.toLowerCase() + '</span><span>' + formato(o) + '</span>' + tag + '</li>';
         }).join('') + (it.letra_alumno ? '' : '<li><span class="rp-suave">No contestó esta pregunta.</span></li>') + '</ul>';
-      } else if (it.tipo === 'codigo') {
-        h += it.respuesta_alumno ? '<div class="rp-codigo">' + bloqueCodigo(it.respuesta_alumno) + '</div>' : '<div class="rp-abierta"><span class="rp-suave">Sin respuesta</span></div>';
+      } else if (it.tipo === 'codigo' || it.tipo === 'pseint') {
+        h += it.respuesta_alumno ? '<div class="rp-codigo">' + bloqueCodigo(it.respuesta_alumno, it.lenguaje) + '</div>' : '<div class="rp-abierta"><span class="rp-suave">Sin respuesta</span></div>';
       } else if (it.tipo === 'abierta') {
         h += '<div class="rp-abierta">' + (it.respuesta_alumno ? esc(it.respuesta_alumno) : '<span class="rp-suave">Sin respuesta</span>') + '</div>';
       } else {

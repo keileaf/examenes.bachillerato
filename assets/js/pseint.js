@@ -65,6 +65,13 @@ var PseInt = (function () {
 
   function analizar(codigo) {
     const T = tokens(codigo);
+    // Si el alumno no escribió «Algoritmo … FinAlgoritmo» (ni subprocesos), se ejecuta igual
+    if (!T.some(function (x) { return x.t === 'id' && ['algoritmo', 'proceso', 'subproceso', 'funcion', 'subalgoritmo'].indexOf(x.b) >= 0; }) &&
+      T.some(function (x) { return x.t !== 'nl' && x.t !== 'eof'; })) {
+      const fin = T[T.length - 1].l;
+      T.splice(0, 0, { t: 'id', v: 'Algoritmo', b: 'algoritmo', l: 1 }, { t: 'id', v: 'sin_titulo', b: 'sin_titulo', l: 1 }, { t: 'nl', l: 1 });
+      T.splice(T.length - 1, 0, { t: 'nl', l: fin }, { t: 'id', v: 'FinAlgoritmo', b: 'finalgoritmo', l: fin, sint: true }, { t: 'nl', l: fin });
+    }
     let p = 0;
     const ver = function (k) { return T[p + (k || 0)]; };
     const es = function (b, k) { const x = ver(k); return x.t === 'id' && x.b === b; };
@@ -229,7 +236,7 @@ var PseInt = (function () {
       if (k === 'esperar') { while (ver().t !== 'nl' && ver().t !== 'eof') p++; finLinea(); return { k: 'nada', l: l }; }
       if (FINES[k] || /^fin/.test(k) || k === 'sino' || k === 'entonces' || k === 'hacer' || (k === 'hasta' && ver(1).b === 'que')) {
         const a = abiertos[abiertos.length - 1];
-        if (a) throw falla('falta «' + a.fin + '» para cerrar el «' + a.nom + '» de la línea ' + a.l + ' (antes de «' + x.v + (k === 'fin' ? ' ' + (ver(1).v || '') : '') + '»)', a.l);
+        if (a) throw falla('falta «' + a.fin + '» para cerrar el «' + a.nom + '» de la línea ' + a.l + (x.sint ? ' (llegó al final del código)' : ' (antes de «' + x.v + (k === 'fin' ? ' ' + (ver(1).v || '') : '') + '»)'), a.l);
         throw falla('«' + x.v + '» está de más o en el lugar equivocado (revisa que cada bloque abra y cierre bien)', l);
       }
       // Asignación o llamada a un subproceso
