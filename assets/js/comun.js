@@ -152,7 +152,7 @@
   // ── Crucigrama (misma lógica que apps-script/Tipos.gs, para la vista previa del editor) ──
   function letrasCrucigrama(s) {
     return String(s == null ? '' : s).toUpperCase()
-      .replace(/Ñ/g, '\u0001').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u0001/g, 'Ñ')
+      .replace(/Ñ/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0001/g, 'Ñ')
       .replace(/[^A-ZÑ]/g, '');
   }
 
@@ -246,8 +246,15 @@
     'SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE JOIN ON ORDER BY GROUP AND OR NOT echo foreach elseif end then begin').split(' '));
 
   /** Si el docente no puso el lenguaje, se adivina (HTML, CSS, JavaScript/Processing o Python). */
+  const PALABRAS_PSEINT = new Set(('algoritmo finalgoritmo proceso finproceso definir como entero real numero numerico caracter texto cadena logico dimension ' +
+    'escribir imprimir mostrar leer si entonces sino finsi segun hacer finsegun de otro modo mientras finmientras repetir hasta que para con paso finpara ' +
+    'subproceso finsubproceso funcion finfuncion por referencia valor y o no mod verdadero falso sin saltar limpiar pantalla esperar tecla').split(' '));
+  const FUNCIONES_PSEINT = new Set('rc raiz abs ln exp sen cos tan asen acos atan trunc redon azar aleatorio longitud mayusculas minusculas subcadena concatenar convertiranumero convertiratexto pi'.split(' '));
+  const sinAcento = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
   function adivinarLenguaje(c) {
     const t = String(c || '').trim();
+    if (/^\s*(algoritmo|proceso)\b/im.test(t) && /\b(fin\s*algoritmo|fin\s*proceso)\b/i.test(t)) return 'pseint';
     if (/^<(!doctype|html|head|body|div|p|h\d|ul|ol|li|a|img|table|form|section|header|nav|main|footer|span|link|meta|script|style)\b/i.test(t)) return 'html';
     if (/^[^{}()=;]*\{[\s\S]*?[\w-]+\s*:\s*[^;{}]+;[\s\S]*\}/.test(t) && !/\b(function|void|var|let|const|if|for)\b/.test(t)) return 'css';
     if (/\b(def |elif |print\()/.test(t) && !/[{};]\s*$/m.test(t)) return 'python';
@@ -260,6 +267,7 @@
     if (!lang) lang = adivinarLenguaje(codigo);
     if (lang === 'pde' || lang === 'p5' || lang === 'p5js') lang = 'processing';
     if (lang === 'css' || lang === 'scss') return resaltarCss(codigo);
+    if (lang === 'pseint' || lang === 'pseudocodigo' || lang === 'psc') return resaltarPseint(codigo);
     const estiloHash = /^(py|python|sh|bash|r|ruby|rb|ps|powershell|yaml|yml)$/.test(lang);
     const esHtml = /^(html|xml|svg|vue)$/.test(lang);
     const NADA = /(?!)/y;
@@ -298,6 +306,24 @@
       abiertos = pila;
     });
     return lineas.join('');
+  }
+
+  /** PSeInt: palabras clave sin importar mayúsculas ni acentos. */
+  function resaltarPseint(codigo) {
+    const re = /(\/\/[^\n]*)|("[^"\n]*"?|'[^'\n]*'?)|(\d+(?:\.\d+)?)|([A-Za-z_À-ÿ][\wÀ-ÿ]*)|(<-|←)/g;
+    let out = '', i = 0, m;
+    while ((m = re.exec(codigo))) {
+      out += esc(codigo.slice(i, m.index));
+      if (m[1]) out += '<span class="tk-cm">' + esc(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="tk-st">' + esc(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="tk-nu">' + esc(m[3]) + '</span>';
+      else if (m[4]) {
+        const b = sinAcento(m[4]);
+        out += PALABRAS_PSEINT.has(b) ? '<span class="tk-kw">' + esc(m[4]) + '</span>' : FUNCIONES_PSEINT.has(b) ? '<span class="tk-fn">' + esc(m[4]) + '</span>' : esc(m[4]);
+      } else out += '<span class="tk-kw">' + esc(m[5]) + '</span>';
+      i = re.lastIndex;
+    }
+    return numerarLineas(out + esc(codigo.slice(i)));
   }
 
   /** CSS: selectores, propiedades, valores y comentarios. */

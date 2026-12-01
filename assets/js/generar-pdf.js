@@ -193,6 +193,7 @@
         const src = await imagenIncrustada(rec, it.imagen_url);
         h += src ? '<img class="rp-img" src="' + src + '" alt="">' : '<div class="rp-falta-img">(Esta pregunta tiene una figura; consúltala en el examen en línea.)</div>';
       }
+      if (it.tipo === 'pseint' && it.respuesta_alumno) h += '<div class="rp-codigo">' + bloqueCodigo(String(it.respuesta_alumno).split('\n\n— Pruebas —\n')[0], 'pseint') + '</div>';
       if (it.detalle && it.detalle.length) {
         h += '<table class="rp-det"><tbody>' + it.detalle.map((x) => '<tr class="' + (x.ok ? 'ok' : 'mal') + '"><td class="rp-det-et">' + esc(x.etiqueta) + '</td>' +
           '<td><span class="' + (x.ok ? 'ok' : 'mal') + '">' + (x.ok ? '✓ ' : '✗ ') + (x.dado ? esc(x.dado) : '<span class="rp-suave">sin respuesta</span>') + '</span>' +

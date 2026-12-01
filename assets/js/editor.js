@@ -9,12 +9,13 @@
     ['opcion', 'Opción múltiple'], ['numerica', 'Respuesta numérica'], ['conjunto', 'Conjunto de números'],
     ['completar', 'Completar espacios'], ['relacionar', 'Relacionar columnas'], ['clasificar', 'Clasificar · arrastrar a columnas'],
     ['lista', 'Tabla para llenar'], ['ordenar', 'Ordenar · arrastrar en orden'], ['crucigrama', 'Crucigrama'],
+    ['pseint', 'Algoritmo PSeInt · se ejecuta y califica solo'],
     ['abierta', 'Abierta (revisión manual)'], ['codigo', 'Código · programación (revisión manual)']
   ];
   // Si en Config se activó IA_CALIFICAR_ABIERTAS, las abiertas y de código las califica la IA
   const iaCalifica = () => !!(P().A.datos && P().A.datos.sesion && P().A.datos.sesion.iaCalifica);
   const nombreTipo = (t) => (iaCalifica() && (t[0] === 'abierta' || t[0] === 'codigo') ? t[1].replace('revisión manual', t[0] === 'codigo' ? 'lo califica la IA' : 'la califica la IA') : t[1]);
-  const COMPUESTOS = ['completar', 'relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar'];
+  const COMPUESTOS = ['completar', 'relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar', 'pseint'];
   function configInicial(tipo) {
     if (tipo === 'completar') return { modo: 'banco', distractores: [] };
     if (tipo === 'relacionar') return { pares: [['', ''], ['', ''], ['', '']], extras: [] };
@@ -22,6 +23,7 @@
     if (tipo === 'clasificar') return { categorias: [{ nombre: '', elementos: [] }, { nombre: '', elementos: [] }], distractores: [] };
     if (tipo === 'lista') return { columnas: [{ nombre: '', cantidad: 3, aceptadas: [] }, { nombre: '', cantidad: 3, aceptadas: [] }] };
     if (tipo === 'ordenar') return { elementos: [] };
+    if (tipo === 'pseint') return { casos: [{ entradas: [], esperado: '' }, { entradas: [], esperado: '' }], plantilla: '' };
     return null;
   }
   const FORMULAS = [
@@ -238,7 +240,7 @@
         (bloq ? '' : '<button class="btn secundario chico" data-acc="q-revisado">✓ Ya lo revisé</button>') + '</div>';
     }
     const esComp = q.tipo === 'completar';
-    const etqEnun = esComp ? 'Texto con espacios' : (['relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar'].indexOf(q.tipo) >= 0 ? 'Instrucción' : 'Pregunta');
+    const etqEnun = esComp ? 'Texto con espacios' : (['relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar'].indexOf(q.tipo) >= 0 ? 'Instrucción' : q.tipo === 'pseint' ? 'Problema (qué debe hacer el algoritmo)' : 'Pregunta');
     const phEnun = esComp ? 'Ej. El sistema de vacunación [[nacional]] pertenece a la [[Secretaría de Salud|SSA]]…' : 'Escribe la pregunta. Las fórmulas van entre signos $, ej. $\\dfrac{3}{4}$';
     h += '<div class="campo"><div class="ed-lbl"><label>' + etqEnun + '</label>' + (bloq ? '' : (esComp ? '<button type="button" class="btn secundario chico" data-acc="hueco-hacer" title="Selecciona una palabra del texto y presiona aquí">[[ ]] Convertir lo seleccionado en espacio</button>' : '') + barraFormulas()) + '</div>' +
       (esComp ? '<div class="ayuda" style="margin-bottom:6px">Pon cada respuesta entre corchetes dobles: <code>[[respuesta]]</code>. Si hay varias respuestas válidas, sepáralas con <code>|</code>: <code>[[SSA|Secretaría de Salud]]</code>.</div>' : '') +
@@ -273,6 +275,8 @@
       h += htmlConfigLista(q, bloq);
     } else if (q.tipo === 'ordenar') {
       h += htmlConfigOrdenar(q, bloq);
+    } else if (q.tipo === 'pseint') {
+      h += htmlConfigPseint(q, bloq);
     } else if (q.tipo === 'codigo') {
       h += '<div class="campo"><label>Solución modelo o qué debe hacer el programa · ' + (iaCalifica() ? 'la IA la usa para calificar' : 'te sirve al revisarlo') + ' (el alumno no la ve)</label><textarea class="entrada mono" data-q-campo="respuesta" rows="5" maxlength="4000" spellcheck="false" wrap="off" placeholder="Ej. for i in range(1, 11):&#10;    print(i * 7)"' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
         '<span class="ayuda">El alumno escribe su código en un recuadro con letra de programación (la tecla Tab pone sangría). Si el examen no tiene candados, puede probarlo en Visual Studio Code y pegarlo.</span></div>';
@@ -444,6 +448,35 @@
       '<div class="ayuda">Mínimo 3. Cada elemento en su lugar correcto suma su parte de los puntos.</div></div>';
   }
 
+  function htmlConfigPseint(q, bloq) {
+    const c = q.config || (q.config = configInicial('pseint'));
+    return '<div class="ed-config">' +
+      '<div class="campo"><label>Tu solución en PSeInt (el alumno no la ve) · sirve para comprobar las pruebas y como guía al revisar</label>' +
+      '<textarea class="entrada mono" data-q-campo="respuesta" rows="7" maxlength="4000" spellcheck="false" wrap="off" placeholder="Algoritmo Suma&#10;    Definir a, b Como Real&#10;    Escribir &quot;Dame un número:&quot;&#10;    Leer a&#10;    Escribir &quot;Dame otro:&quot;&#10;    Leer b&#10;    Escribir &quot;La suma es &quot;, a + b&#10;FinAlgoritmo"' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea></div>' +
+      '<label>Pruebas automáticas · con cada una se ejecuta el algoritmo del alumno</label>' +
+      '<div class="ayuda" style="margin-bottom:6px">En <b>Datos</b> pon lo que se teclea en cada <code>Leer</code>, uno por renglón. En <b>Debe mostrar</b> pon solo el resultado (ej. <code>8</code>, <code>Par</code>, <code>1.41</code>): los mensajes del alumno no importan, y sin mayúsculas ni acentos. Con decimales se compara redondeando a esos decimales.</div>' +
+      '<div class="ed-caso" style="font-size:.78rem;font-weight:700;color:var(--tinta-3)"><span>Datos (uno por renglón)</span><span>Debe mostrar</span><span></span></div>' +
+      c.casos.map((k, i) => '<div class="ed-caso"><textarea class="entrada mono" data-caso="' + i + '" data-ck="entradas" rows="2" placeholder="3&#10;5"' + dis(bloq) + '>' + esc((k.entradas || []).join('\n')) + '</textarea>' +
+        '<input class="entrada" data-caso="' + i + '" data-ck="esperado" maxlength="300" placeholder="8" value="' + esc(k.esperado) + '"' + dis(bloq) + '>' +
+        (bloq || c.casos.length <= 1 ? '<span></span>' : '<button class="ico-btn rojo" data-acc="caso-borrar" data-i="' + i + '" title="Quitar prueba">✕</button>') + '</div>').join('') +
+      (bloq ? '' : '<div class="fila-botones" style="display:flex;gap:8px;flex-wrap:wrap">' + (c.casos.length >= 10 ? '' : '<button class="btn secundario chico" data-acc="caso-nuevo">+ Prueba</button>') +
+        '<button class="btn secundario chico" data-acc="ps-probar">▶ Probar mi solución con las pruebas</button></div>') +
+      '<div class="ps-prueba-res" data-ps-res></div>' +
+      '<details style="margin-top:8px"><summary class="pequeno">Código inicial para el alumno (opcional)</summary>' +
+      '<textarea class="entrada mono" data-c="plantilla" rows="4" maxlength="3000" spellcheck="false" wrap="off" placeholder="Algoritmo Suma&#10;    // Escribe aquí tu algoritmo&#10;FinAlgoritmo"' + dis(bloq) + '>' + esc(c.plantilla || '') + '</textarea>' +
+      '<div class="ayuda">Si lo dejas vacío, el alumno empieza con «Algoritmo … FinAlgoritmo». Las pruebas nunca se le muestran.</div></details>' +
+      '<div class="ayuda">Los puntos se reparten entre las pruebas que pase. El alumno tiene botones de instrucciones y ▶ Ejecutar para probar su algoritmo.</div></div>';
+  }
+
+  function probarPseint(q, cont) {
+    const casos = (q.config.casos || []).filter((k) => k.esperado.trim() || k.entradas.length);
+    if (!String(q.respuesta || '').trim()) { cont.innerHTML = '<span class="mal">Primero escribe tu solución.</span>'; return; }
+    if (!casos.length) { cont.innerHTML = '<span class="mal">Agrega al menos una prueba.</span>'; return; }
+    const r = PseInt.probarCasos(q.respuesta, casos, { limite: 100000 });
+    cont.innerHTML = r.map((x, i) => '<div class="' + (x.ok ? 'ok' : 'mal') + '">' + (x.ok ? '✓' : '✗') + ' Prueba ' + (i + 1) + ': ' +
+      esc(x.error ? x.error : 'escribió «' + x.salida.trim().split('\n').join(' ⏎ ').slice(0, 160) + '»' + (x.ok ? '' : ' y se esperaba «' + casos[i].esperado + '»')) + '</div>').join('');
+  }
+
   /** Resumen de la respuesta de las preguntas compuestas (vista previa y sugerencias). */
   function resumenConfig(q) {
     const c = q.config || {};
@@ -451,6 +484,7 @@
       ((c.distractores || []).length ? '<br><span class="suave">No van en ninguna: ' + esc(c.distractores.join(', ')) + '</span>' : '');
     if (q.tipo === 'lista') return (c.columnas || []).map((k) => '<b>' + esc(k.nombre) + '</b> (' + k.cantidad + ' casillas): ' + esc((k.aceptadas || []).map((a) => String(a).split('|').join(' / ')).join(', '))).join('<br>');
     if (q.tipo === 'ordenar') return (c.elementos || []).map((t, i) => (i + 1) + '. ' + esc(t)).join('<br>');
+    if (q.tipo === 'pseint') return (q.respuesta ? bloqueCodigo(q.respuesta, 'pseint') : '') + (c.casos || []).map((k, i) => 'Prueba ' + (i + 1) + ': datos ' + esc((k.entradas || []).join(', ') || '—') + ' → ' + esc(k.esperado)).join('<br>');
     if (q.tipo === 'relacionar') return (c.pares || []).map((pp) => esc(pp[0]) + ' → ' + esc(pp[1])).join('<br>');
     if (q.tipo === 'crucigrama') return (c.palabras || []).map((w) => esc(w.palabra) + ' (' + esc(w.pista) + ')').join('<br>');
     if (q.tipo === 'completar') return (String(q.enunciado).match(/\[\[[^\]]+\]\]/g) || []).map((x) => esc(x.slice(2, -2))).join(' · ');
@@ -532,6 +566,15 @@
         prevDiferida('i' + pq.id, () => { q.imagen_url = t.value.trim(); pintar(); });
       }
       if (campo === 'puntos') pintarResumen();
+      marcarSucio();
+    } else if (t.dataset.caso != null || t.dataset.c === 'plantilla') {
+      q.config = q.config || configInicial(q.tipo);
+      if (t.dataset.c === 'plantilla') q.config.plantilla = t.value;
+      else {
+        const k = q.config.casos[Number(t.dataset.caso)];
+        if (t.dataset.ck === 'entradas') k.entradas = t.value.split('\n').map((x) => x.trim()).filter(Boolean);
+        else k.esperado = t.value;
+      }
       marcarSucio();
     } else if (t.dataset.cat != null || t.dataset.col != null || t.dataset.c === 'elementos') {
       q.config = q.config || configInicial(q.tipo);
@@ -656,6 +699,9 @@
       case 'cat-borrar': bloque.preguntas[qi].config.categorias.splice(Number(b.dataset.i), 1); break;
       case 'col-nueva': bloque.preguntas[qi].config.columnas.push({ nombre: '', cantidad: 3, aceptadas: [] }); break;
       case 'col-borrar': bloque.preguntas[qi].config.columnas.splice(Number(b.dataset.i), 1); break;
+      case 'caso-nuevo': bloque.preguntas[qi].config.casos.push({ entradas: [], esperado: '' }); break;
+      case 'caso-borrar': bloque.preguntas[qi].config.casos.splice(Number(b.dataset.i), 1); break;
+      case 'ps-probar': probarPseint(bloque.preguntas[qi], pq.querySelector('[data-ps-res]')); return;
       case 'par-borrar': bloque.preguntas[qi].config.pares.splice(Number(b.dataset.i), 1); break;
       case 'pal-nueva': bloque.preguntas[qi].config.palabras.push({ palabra: '', pista: '' }); break;
       case 'pal-borrar': bloque.preguntas[qi].config.palabras.splice(Number(b.dataset.i), 1); break;
@@ -859,6 +905,10 @@
           if (corta) return err('en «' + corta.nombre + '» escribe al menos ' + corta.cantidad + ' respuestas válidas.');
         } else if (q.tipo === 'ordenar') {
           if ((q.config.elementos || []).length < 3) return err('escribe al menos 3 elementos para ordenar.');
+        } else if (q.tipo === 'pseint') {
+          const casos = (q.config.casos || []).filter((k) => String(k.esperado).trim() || k.entradas.length);
+          if (!casos.length) return err('agrega al menos una prueba (datos y lo que debe mostrar).');
+          if (casos.some((k) => !String(k.esperado).trim())) return err('en cada prueba escribe lo que debe mostrar el algoritmo.');
         }
       }
     }
@@ -947,8 +997,8 @@
             (q.config.extras && q.config.extras.length ? '<br><span class="suave">De más: ' + esc(q.config.extras.join(', ')) + '</span>' : '') + '</div></div>';
         } else if (q.tipo === 'crucigrama') {
           resp = previaCrucigrama(q.config);
-        } else if (q.tipo === 'clasificar' || q.tipo === 'lista' || q.tipo === 'ordenar') {
-          resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.tipo === 'ordenar' ? 'Orden correcto' : q.tipo === 'lista' ? 'Respuestas aceptadas' : 'Columnas') + '</b>' + resumenConfig(q) + '</div></div>';
+        } else if (q.tipo === 'clasificar' || q.tipo === 'lista' || q.tipo === 'ordenar' || q.tipo === 'pseint') {
+          resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>' + (q.tipo === 'ordenar' ? 'Orden correcto' : q.tipo === 'lista' ? 'Respuestas aceptadas' : q.tipo === 'pseint' ? 'Solución y pruebas' : 'Columnas') + '</b>' + resumenConfig(q) + '</div></div>';
         } else {
           resp = '<div class="resp" style="grid-template-columns:1fr"><div><b>Respuesta correcta</b>' + vistaRespuesta(q) + '</div></div>';
         }

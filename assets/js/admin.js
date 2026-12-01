@@ -444,6 +444,11 @@
   $('cajon-fondo').addEventListener('click', cerrarCajon);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarCajon(); document.querySelectorAll('.modal-fondo').forEach((m) => { m.hidden = true; }); } });
 
+  function textoPseintCorrecta(t) {
+    const i = String(t).lastIndexOf('\n\nPruebas:\n');
+    if (i < 0) return '<div style="white-space:pre-wrap">' + esc(t) + '</div>';
+    return bloqueCodigo(t.slice(0, i), 'pseint') + '<div style="white-space:pre-wrap">' + esc(t.slice(i + 2)) + '</div>';
+  }
   function textoRespuesta(it, valor) {
     if (valor == null || String(valor).trim() === '') return '<span class="suave">— sin respuesta —</span>';
     const v = String(valor);
@@ -453,6 +458,10 @@
       return '<span class="mono">' + esc(v) + '</span>' + (r && !simple ? ' &nbsp;→ ' + latex(r.tex) : (r ? '' : ' <span class="suave">(no se entiende)</span>'));
     }
     if (it.tipo === 'codigo') return bloqueCodigo(v);
+    if (it.tipo === 'pseint') {
+      const partes = String(v).split('\n\n— Pruebas —\n');
+      return bloqueCodigo(partes[0], 'pseint') + (partes[1] ? '<div style="white-space:pre-wrap;margin-top:6px">' + esc(partes[1]) + '</div>' : '');
+    }
     if (it.tipo === 'opcion') return formato(v);
     if (it.tipo === 'abierta' || ['completar', 'relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar'].indexOf(it.tipo) >= 0) return '<div style="white-space:pre-wrap">' + esc(v) + '</div>';
     return esc(v);
@@ -474,7 +483,7 @@
           '<div class="pts-in">' + (editable ? '<input type="number" min="0" max="' + it.puntos_max + '" step="0.5" value="' + it.puntos + '" data-pid="' + esc(it.pregunta_id) + '" data-orig="' + it.puntos + '">' : it.puntos) + ' / ' + it.puntos_max + '</div></div>' +
           (it.imagen_url ? '<img class="figura-rev" src="' + esc(it.imagen_url) + '" alt="Figura de la pregunta" loading="lazy">' : '') +
           '<div class="resp"><div><b>Respuesta del alumno</b>' + textoRespuesta(it, it.respuesta_alumno) + '</div>' +
-          '<div><b>' + (it.tipo === 'abierta' || it.tipo === 'codigo' ? 'Guía para calificar' : 'Respuesta correcta') + '</b>' + (it.tipo === 'codigo' && it.respuesta_correcta ? bloqueCodigo(it.respuesta_correcta) : it.tipo === 'opcion' ? '<div>' + formato(it.respuesta_correcta) + '</div>' : '<div style="white-space:pre-wrap">' + esc(it.respuesta_correcta) + '</div>') + '</div></div>' +
+          '<div><b>' + (it.tipo === 'abierta' || it.tipo === 'codigo' ? 'Guía para calificar' : 'Respuesta correcta') + '</b>' + (it.tipo === 'codigo' && it.respuesta_correcta ? bloqueCodigo(it.respuesta_correcta) : it.tipo === 'pseint' && it.respuesta_correcta ? textoPseintCorrecta(it.respuesta_correcta) : it.tipo === 'opcion' ? '<div>' + formato(it.respuesta_correcta) + '</div>' : '<div style="white-space:pre-wrap">' + esc(it.respuesta_correcta) + '</div>') + '</div></div>' +
           (it.nota ? '<div class="nota-ia">' + (it.revisado === 'IA' ? '🤖 <b>Calificada por la IA:</b> ' : '🤖 ') + esc(it.nota) + (it.revisado === 'IA' ? ' <span class="suave">(si no estás de acuerdo, cambia los puntos y guarda)</span>' : '') + '</div>' : '') +
           (it.resultado === 'POR_REVISAR' ? '<div class="pequeno" style="color:var(--aviso);margin-top:6px">Pendiente de calificar a mano</div>' : '') + '</div>';
       });

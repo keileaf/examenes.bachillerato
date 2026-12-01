@@ -298,6 +298,8 @@
       cuerpo = htmlLista(it);
     } else if (it.tipo === 'ordenar') {
       cuerpo = htmlOrdenar(it);
+    } else if (it.tipo === 'pseint') {
+      cuerpo = htmlPseint(it, valor);
     } else if (it.tipo === 'codigo') {
       cuerpo = '<textarea class="entrada codigo-resp" data-resp maxlength="4000" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" placeholder="Escribe aquí tu código… (la tecla Tab pone sangría)">' + esc(valor) + '</textarea>';
     } else if (it.tipo === 'abierta') {
@@ -413,6 +415,165 @@
       if (sel.value) a[sel.dataset.rel] = sel.value; else delete a[sel.dataset.rel];
       responder(it.id, Object.keys(a).length ? JSON.stringify(a) : '', caja);
     }));
+  }
+
+  // ───────────── PSeInt: editor, paleta y ejecución ─────────────
+  const PALETA_PS = [
+    ['Algoritmo', 'Algoritmo mi_algoritmo\n    ¦\nFinAlgoritmo', 'Inicio y fin del algoritmo'],
+    ['Definir', 'Definir ¦ Como Real', 'Declarar variables (Entero, Real, Caracter, Logico)'],
+    ['Escribir', 'Escribir "¦"', 'Mostrar un mensaje o un valor'],
+    ['Leer', 'Leer ¦', 'Pedir un dato al usuario'],
+    ['Asignar  <-', ' <- ¦', 'Guardar un valor: suma <- a + b'],
+    ['Si-Entonces', 'Si ¦ Entonces\n    \nSiNo\n    \nFinSi', 'Decisión con SiNo y FinSi'],
+    ['Si (sin SiNo)', 'Si ¦ Entonces\n    \nFinSi', 'Decisión simple'],
+    ['Mientras', 'Mientras ¦ Hacer\n    \nFinMientras', 'Repite mientras se cumpla'],
+    ['Repetir', 'Repetir\n    ¦\nHasta Que ', 'Repite hasta que se cumpla'],
+    ['Para', 'Para i <- 1 Hasta ¦ Hacer\n    \nFinPara', 'Repite un número de veces'],
+    ['Según', 'Segun ¦ Hacer\n    1:\n        \n    De Otro Modo:\n        \nFinSegun', 'Varias opciones']
+  ];
+  const OPS_PS = [['RC( )', 'RC(¦)', 'Raíz cuadrada'], ['^', ' ^ ¦', 'Potencia'], ['MOD', ' MOD ¦', 'Residuo'], ['=', ' = ¦'], ['<>', ' <> ¦', 'Diferente'],
+    ['<=', ' <= ¦'], ['>=', ' >= ¦'], ['Y', ' Y ¦'], ['O', ' O ¦'], ['NO', 'NO ¦'], ['" "', '"¦"', 'Texto']];
+  const ABRE_BLOQUE_PS = /^\s*(algoritmo|proceso|si|sino|mientras|para|repetir|segun|subproceso|funcion|de\s+otro\s+modo)\b|\b(entonces|hacer)\s*$|:\s*$/i;
+
+  function htmlPseint(it, valor) {
+    const codigo = valor !== '' ? valor : (it.plantilla || 'Algoritmo mi_algoritmo\n    \nFinAlgoritmo');
+    const btn = (b, cls) => '<button type="button" class="' + cls + '" data-ins="' + esc(b[1]) + '"' + (b[2] ? ' title="' + esc(b[2]) + '"' : '') + '>' + esc(b[0]) + '</button>';
+    return '<div class="ps">' +
+      '<div class="ps-izq">' +
+      '<div class="ps-editor"><div class="ps-gutter" aria-hidden="true"></div><div class="ps-area"><pre class="ps-res" aria-hidden="true"></pre>' +
+      '<textarea class="ps-codigo" data-resp spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" aria-label="Tu algoritmo en PSeInt">' + esc(codigo) + '</textarea></div></div>' +
+      '<div class="ps-consola-cab"><span>Consola</span><span class="ps-estado"></span></div>' +
+      '<div class="ps-consola" aria-live="polite"><div class="ps-ayuda">Presiona <b>▶ Ejecutar</b> para probar tu algoritmo. Si usa <b>Leer</b>, aquí escribes el dato y presionas Enter.</div></div>' +
+      '</div>' +
+      '<div class="ps-der">' +
+      '<button type="button" class="btn ps-ejecutar">▶ Ejecutar</button><button type="button" class="btn secundario ps-detener" hidden>■ Detener</button>' +
+      '<div class="ps-tit">Instrucciones</div><div class="ps-paleta">' + PALETA_PS.map((b) => btn(b, 'ps-ins')).join('') + '</div>' +
+      '<div class="ps-tit">Operadores y funciones</div><div class="ps-ops">' + OPS_PS.map((b) => btn(b, 'ps-op')).join('') + '</div>' +
+      '</div></div>' +
+      '<div class="ayuda-tipo">Escribe tu algoritmo (o usa los botones de la derecha) y pruébalo con ▶ Ejecutar las veces que quieras. Al calificar se ejecuta con ' +
+      (it.casos ? it.casos + ' prueba' + (it.casos === 1 ? '' : 's') : 'varias pruebas') + ' con datos distintos.</div>';
+  }
+
+  function conectarPseint(caja, it) {
+    const ta = caja.querySelector('.ps-codigo'), res = caja.querySelector('.ps-res'), gut = caja.querySelector('.ps-gutter');
+    const con = caja.querySelector('.ps-consola'), estado = caja.querySelector('.ps-estado');
+    const bEj = caja.querySelector('.ps-ejecutar'), bDet = caja.querySelector('.ps-detener');
+    let lineaErr = 0;
+    const pintar = () => {
+      res.innerHTML = Comun.resaltarCodigo(ta.value + '\n', 'pseint');
+      const n = ta.value.split('\n').length;
+      let h = '';
+      for (let i = 1; i <= n; i++) h += '<span' + (i === lineaErr ? ' class="err"' : '') + '>' + i + '</span>';
+      gut.innerHTML = h;
+      sincronizar();
+    };
+    const sincronizar = () => { res.scrollTop = ta.scrollTop; res.scrollLeft = ta.scrollLeft; gut.scrollTop = ta.scrollTop; };
+    const cambio = () => { lineaErr = 0; responder(it.id, ta.value, caja); pintar(); };
+    ta.addEventListener('scroll', sincronizar);
+    ta.addEventListener('input', cambio);
+    const poner = (antes, sel, despues, nuevo, cursor) => {
+      ta.value = antes + nuevo + despues;
+      ta.selectionStart = ta.selectionEnd = cursor;
+      cambio();
+    };
+    ta.addEventListener('keydown', (e) => {
+      const i = ta.selectionStart, j = ta.selectionEnd, v = ta.value;
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          const ini = v.lastIndexOf('\n', i - 1) + 1;
+          const quitar = (v.slice(ini, ini + 4).match(/^ {1,4}/) || [''])[0].length;
+          if (quitar) poner(v.slice(0, ini), '', v.slice(ini + quitar), '', Math.max(ini, i - quitar));
+        } else poner(v.slice(0, i), '', v.slice(j), '    ', i + 4);
+      } else if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        // Sangría automática: igual que la línea actual, y un nivel más después de Si/Mientras/Para…
+        e.preventDefault();
+        const ini = v.lastIndexOf('\n', i - 1) + 1;
+        const linea = v.slice(ini, i);
+        let sang = (linea.match(/^\s*/) || [''])[0];
+        if (ABRE_BLOQUE_PS.test(linea.replace(/\/\/.*$/, ''))) sang += '    ';
+        poner(v.slice(0, i), '', v.slice(j), '\n' + sang, i + 1 + sang.length);
+      }
+    });
+    caja.querySelectorAll('[data-ins]').forEach((b) => b.addEventListener('click', () => {
+      const i = ta.selectionStart, j = ta.selectionEnd, v = ta.value;
+      const ini = v.lastIndexOf('\n', i - 1) + 1;
+      const sang = (v.slice(ini, i).match(/^\s*/) || [''])[0];
+      let t = b.dataset.ins.replace(/\n/g, '\n' + sang);
+      const k = t.indexOf('¦');
+      t = t.replace('¦', '');
+      ta.focus();
+      poner(v.slice(0, i), '', v.slice(j), t, i + (k >= 0 ? k : t.length));
+    }));
+
+    // Ejecución paso a paso: el intérprete se detiene en cada «Leer» y espera el dato
+    let maq = null, lineaAct = null;
+    const escribirTexto = (t, clase) => {
+      const partes = String(t).split('\n');
+      partes.forEach((parte, k) => {
+        if (k === partes.length - 1 && k > 0 && parte === '') return;
+        if (k > 0 || !lineaAct) { lineaAct = document.createElement('div'); lineaAct.className = 'ps-l' + (clase ? ' ' + clase : ''); con.appendChild(lineaAct); }
+        lineaAct.appendChild(document.createTextNode(parte));
+      });
+      if (String(t).endsWith('\n')) lineaAct = null;
+      con.scrollTop = con.scrollHeight;
+    };
+    const terminar = (msg, clase) => {
+      maq = null;
+      if (lineaAct) lineaAct = null;
+      if (msg) escribirTexto(msg + '\n', clase);
+      estado.textContent = '';
+      bEj.hidden = false; bDet.hidden = true;
+      caja.querySelectorAll('.ps-in').forEach((x) => x.remove());
+    };
+    const avanzar = (dato) => {
+      try {
+        let r = maq.next(dato);
+        while (!r.done) {
+          const ev = r.value;
+          if (ev.tipo === 'salida') { escribirTexto(ev.texto); r = maq.next(); }
+          else if (ev.tipo === 'limpiar') { con.innerHTML = ''; lineaAct = null; r = maq.next(); }
+          else { pedirDato(ev.nombre); return; }
+        }
+        terminar('— Fin del algoritmo —', 'ps-fin');
+      } catch (e) {
+        if (e.linea) { lineaErr = e.linea; pintar(); }
+        terminar('⚠ ' + e.message, 'ps-err');
+      }
+    };
+    const pedirDato = (nombre) => {
+      estado.textContent = 'Esperando un dato…';
+      const fila = document.createElement('div');
+      fila.className = 'ps-l ps-pide';
+      const inp = document.createElement('input');
+      inp.className = 'ps-in'; inp.autocomplete = 'off'; inp.spellcheck = false;
+      inp.setAttribute('aria-label', 'Dato para ' + nombre); inp.placeholder = nombre + ' → escribe y presiona Enter';
+      (lineaAct || con).appendChild(lineaAct ? inp : fila);
+      if (!lineaAct) fila.appendChild(inp);
+      con.scrollTop = con.scrollHeight;
+      inp.focus();
+      inp.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const v = inp.value;
+        const eco = document.createElement('span'); eco.className = 'ps-eco'; eco.textContent = v;
+        inp.replaceWith(eco);
+        lineaAct = null;
+        estado.textContent = 'Ejecutando…';
+        avanzar(v);
+      });
+    };
+    bEj.addEventListener('click', () => {
+      con.innerHTML = ''; lineaAct = null; lineaErr = 0; pintar();
+      try { maq = PseInt.crearMaquina(PseInt.analizar(ta.value), { limite: 300000 }); } catch (e) {
+        if (e.linea) { lineaErr = e.linea; pintar(); }
+        terminar('⚠ ' + e.message, 'ps-err'); return;
+      }
+      bEj.hidden = true; bDet.hidden = false; estado.textContent = 'Ejecutando…';
+      avanzar(undefined);
+    });
+    bDet.addEventListener('click', () => terminar('— Detenido —', 'ps-fin'));
+    pintar();
   }
 
   // ───────────── Clasificar (arrastrar fichas a columnas) ─────────────
@@ -602,6 +763,7 @@
       if (tipo === 'clasificar') { conectarClasificar(caja, it); return; }
       if (tipo === 'lista') { conectarLista(caja, it); return; }
       if (tipo === 'ordenar') { conectarOrdenar(caja, it); return; }
+      if (tipo === 'pseint') { conectarPseint(caja, it); return; }
       if (tipo === 'opcion') {
         caja.querySelectorAll('input[type=radio]').forEach((r) => r.addEventListener('change', () => {
           caja.querySelectorAll('.opcion').forEach((o) => o.classList.toggle('sel', o.querySelector('input').checked));
