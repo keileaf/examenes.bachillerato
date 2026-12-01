@@ -692,3 +692,13 @@ ol.ordenar { list-style: none; padding: 0; margin: 0; display: flex; flex-direct
 .ed-caso textarea { min-height: 54px; }
 .ps-prueba-res { margin-top: 6px; font-size: .85rem; }
 .ps-prueba-res .ok { color: var(--ok); } .ps-prueba-res .mal { color: var(--peligro, #c0392b); }
+/* Editor de código por lenguaje */
+.ps.sin-paleta { grid-template-columns: 1fr; }
+.ps-leng { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: #6a3fb0; border-radius: 6px 6px 0 0; padding: 3px 10px; margin-left: 10px; }
+.ps-vista { margin-top: 4px; border: 1px solid var(--campo); border-radius: 10px; background: #fff; min-height: 120px; overflow: hidden; }
+.ps-vista .ps-ayuda { padding: 14px; color: var(--tinta-3); }
+.ps-marco { display: block; width: 100%; height: 300px; border: 0; background: #fff; }
+.ps-consola-chica { min-height: 0; max-height: 120px; }
+.ps-l.ps-aviso { color: #ffd479; }
+.ed-leng select { max-width: 420px; }
+.ps:not([data-lang="pseint"]) .ps-paleta { flex-direction: row; flex-wrap: wrap; }
