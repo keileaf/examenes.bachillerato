@@ -40,6 +40,14 @@ var Procesa = (function () {
     let s = m.out;
     if (/\bclass\s+[A-Z_a-z]\w*/.test(s)) return { error: 'Las clases (class) todavía no se pueden ejecutar aquí. Escribe tu programa sin clases.', linea: s.slice(0, s.search(/\bclass\s/)).split('\n').length };
     const T = TIPOS;
+    // float.isNaN(x) en minúscula: en Java la clase se escribe con mayúscula (Float.isNaN)
+    {
+      const mal = s.match(/\b(float|int|double|boolean|char|long)\s*\.\s*([A-Za-z_]\w*)/);
+      if (mal) {
+        const clase = { float: 'Float', int: 'Integer', double: 'Double', boolean: 'Boolean', char: 'Character', long: 'Long' }[mal[1]];
+        return { error: '«' + mal[1] + '.' + mal[2] + '» no existe: se escribe ' + clase + '.' + mal[2] + ' (con mayúscula inicial).', linea: s.slice(0, mal.index).split('\n').length };
+      }
+    }
     // import, modificadores y anotaciones
     s = s.replace(/^[ \t]*import\s+[\w.*]+\s*;/gm, (x) => ' '.repeat(x.length));
     s = s.replace(/@\w+/g, '').replace(/\b(public|private|protected|static|final|synchronized)\s+/g, '');
@@ -71,9 +79,11 @@ var Procesa = (function () {
       return pre + sp + 'function ' + n + '(' + ps.join(', ') + ')' + esp + '{';
     });
     // declaraciones: int x = 0;  float[] v;  String s, t;  for (int i…)  for (int x : arr)
+    const flotantes = new Set();
     const enteros = new Set(['width', 'height', 'mouseX', 'mouseY', 'pmouseX', 'pmouseY', 'frameCount', 'keyCode']);
     s = s.replace(new RegExp('\\b(' + T + ')((?:[ \\t]*\\[[ \\t]*\\])*)[ \\t]+([A-Za-z_]\\w*)[ \\t]*((?:\\[[ \\t]*\\])*)(?=[ \\t]*[=;,):\\n])', 'g'), (x, tipo, a, nombre, b) => {
       if (ENTEROS.test(tipo) && !a && !b) enteros.add(nombre);
+      if (/^(float|double|Float|Double)$/.test(tipo) && !a && !b) flotantes.add(nombre);
       return 'var ' + nombre;
     });
     // continuación de declaraciones múltiples:  int a = 1, b = 2;  (las siguientes ya quedan bajo el mismo var)
@@ -106,6 +116,14 @@ var Procesa = (function () {
     s = s.replace(/\b(for|while)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*\{/g, (x) => x + ' if (__lp()) break;')
       .replace(/\bdo\s*\{/g, (x) => x + ' if (__lp()) break;');
     s = s.replace(/\b(for|while)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)[ \t]*(?=[^\s{;])/g, (x) => x + 'if (__lp()) break; else ');
+    // Una variable float pegada a un texto se escribe como en Java: "Total: " + 4.0  →  "Total: 4.0"
+    flotantes.forEach((v) => { if (enteros.has(v)) flotantes.delete(v); });
+    if (flotantes.size) {
+      const fv = '(' + [...flotantes].join('|') + ')';
+      s = s.replace(new RegExp('(\\u0000\\d+\\u0000[ \\t]*\\+[ \\t]*)' + fv + '\\b(?![\\w.(\\[])', 'g'), '$1__fs($2)');
+      s = s.replace(new RegExp('(^|[^\\w.])' + fv + '([ \\t]*\\+[ \\t]*\\u0000\\d+\\u0000)', 'g'), '$1__fs($2)$3');
+      s = s.replace(new RegExp('\\b(str|println|print|text)[ \\t]*\\([ \\t]*' + fv + '[ \\t]*(?=[,)])', 'g'), '$1(__fs($2)');
+    }
     s = desenmascarar(s, m.guard);
     // variables globales (nivel 0) para que ControlP5 las actualice
     const globales = [];
@@ -323,8 +341,33 @@ var Procesa = (function () {
     W.radians = (d) => d * Math.PI / 180; W.degrees = (r) => r * 180 / Math.PI;
     W.floor = Math.floor; W.ceil = Math.ceil; W.round = Math.round;
     W.min = (...a) => Math.min(...(Array.isArray(a[0]) ? a[0] : a)); W.max = (...a) => Math.max(...(Array.isArray(a[0]) ? a[0] : a));
-    W.__int = (v) => typeof v === 'string' ? (v.length === 1 && isNaN(parseInt(v, 10)) ? v.charCodeAt(0) : parseInt(v, 10) || 0) : (typeof v === 'boolean' ? (v ? 1 : 0) : Math.trunc(v));
-    W.__float = (v) => typeof v === 'string' ? (parseFloat(v) || 0) : Number(v);
+    W.__int = (v) => typeof v === 'string' ? (v.length === 1 && isNaN(parseInt(v, 10)) ? v.charCodeAt(0) : parseInt(v, 10) || 0) : (typeof v === 'boolean' ? (v ? 1 : 0) : (Math.trunc(v) || 0));
+    // Como Processing: float("abc") o float("") da NaN (no 0)
+    W.__float = (v) => { if (typeof v !== 'string') return typeof v === 'boolean' ? (v ? 1 : 0) : Number(v); const t = v.trim(); return t !== '' && /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?[fFdD]?$/.test(t) ? parseFloat(t) : NaN; };
+    // Cómo escribe Java un float: 4 → "4.0", 0.1 + 0.2 → "0.3"
+    W.__fs = (v) => {
+      if (typeof v !== 'number') return String(v);
+      if (v !== v) return 'NaN';
+      if (!isFinite(v)) return v > 0 ? 'Infinity' : '-Infinity';
+      const f = Math.fround(v);
+      let t = String(f);
+      for (let p = 1; p <= 9; p++) { const c = Number(f.toPrecision(p)); if (Math.fround(c) === f) { t = String(c); break; } }
+      const a = Math.abs(Number(t));
+      if (a !== 0 && (a >= 1e7 || a < 1e-3)) { const [m, e] = Number(t).toExponential().split('e'); return (m.indexOf('.') < 0 ? m + '.0' : m) + 'E' + Number(e); }
+      return /[.e]/.test(t) ? t : t + '.0';
+    };
+    const numeros = (nan) => ({ isNaN: (v) => v !== v, isInfinite: (v) => v === Infinity || v === -Infinity, parseFloat: W.__float, parseDouble: W.__float,
+      valueOf: (v) => typeof v === 'string' ? W.__float(v) : Number(v), toString: W.__fs, compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+      MAX_VALUE: nan ? 3.4028235e38 : Number.MAX_VALUE, MIN_VALUE: nan ? 1.4e-45 : Number.MIN_VALUE, POSITIVE_INFINITY: Infinity, NEGATIVE_INFINITY: -Infinity, NaN: NaN });
+    W.Float = numeros(true); W.Double = numeros(false);
+    W.Integer = { parseInt: (v, b) => { const n = parseInt(String(v).trim(), b || 10); return n === n ? n : 0; }, valueOf: (v) => W.__int(v), toString: (v) => String(v),
+      MAX_VALUE: 2147483647, MIN_VALUE: -2147483648, compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0), sum: (a, b) => a + b, max: Math.max, min: Math.min };
+    W.Long = W.Integer;
+    const ch = (v) => String(v || '');
+    W.Character = { isDigit: (c) => /^[0-9]$/.test(ch(c)), isLetter: (c) => /^\p{L}$/u.test(ch(c)), isLetterOrDigit: (c) => /^[\p{L}0-9]$/u.test(ch(c)),
+      isUpperCase: (c) => ch(c) !== ch(c).toLowerCase(), isLowerCase: (c) => ch(c) !== ch(c).toUpperCase(), isWhitespace: (c) => /^\s$/.test(ch(c)),
+      toUpperCase: (c) => ch(c).toUpperCase(), toLowerCase: (c) => ch(c).toLowerCase(), getNumericValue: (c) => parseInt(ch(c), 36) };
+    W.Boolean = { parseBoolean: (v) => String(v).toLowerCase() === 'true', valueOf: (v) => String(v).toLowerCase() === 'true' || v === true, toString: (v) => String(v) };
     W.__char = (v) => typeof v === 'number' ? String.fromCharCode(v) : String(v);
     W.__bool = (v) => typeof v === 'string' ? v.toLowerCase() === 'true' : !!v;
     W.__div = (a, b) => { if (b === 0) throw new Error('División entre cero (ArithmeticException: / by zero)'); return Math.trunc(a / b); };
