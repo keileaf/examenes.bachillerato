@@ -17,9 +17,9 @@
   const nombreTipo = (t) => (iaCalifica() && (t[0] === 'abierta' || t[0] === 'codigo') ? t[1].replace('revisión manual', t[0] === 'codigo' ? 'lo califica la IA' : 'la califica la IA') : t[1]);
   const COMPUESTOS = ['completar', 'relacionar', 'crucigrama', 'clasificar', 'lista', 'ordenar', 'pseint', 'codigo'];
   const LENGUAJES = [['', 'Sin especificar'], ['pseint', 'PSeInt · ▶ Ejecutar y pruebas automáticas'], ['html', 'HTML y CSS · ▶ Ejecutar (vista de la página)'],
-    ['javascript', 'JavaScript · ▶ Ejecutar (consola)'], ['processing', 'Processing · botones de ayuda'], ['python', 'Python · botones de ayuda'], ['otro', 'Otro']];
+    ['javascript', 'JavaScript · ▶ Ejecutar (consola)'], ['processing', 'Processing · ▶ Ejecutar (incluye ControlP5)'], ['python', 'Python · botones de ayuda'], ['otro', 'Otro']];
   function selectLenguaje(actual, bloq) {
-    return '<div class="campo ed-leng"><label>Lenguaje · el alumno tendrá botones de ayuda de ese lenguaje' + (['pseint', 'html', 'javascript'].indexOf(actual) >= 0 ? ' y ▶ Ejecutar' : '') + '</label>' +
+    return '<div class="campo ed-leng"><label>Lenguaje · el alumno tendrá botones de ayuda de ese lenguaje' + (['pseint', 'html', 'javascript', 'processing'].indexOf(actual) >= 0 ? ' y ▶ Ejecutar' : '') + '</label>' +
       '<select class="entrada" data-c="lenguaje"' + dis(bloq) + '>' + LENGUAJES.map((l) => '<option value="' + l[0] + '"' + (l[0] === actual ? ' selected' : '') + '>' + l[1] + '</option>').join('') + '</select></div>';
   }
   function configInicial(tipo) {
@@ -288,7 +288,7 @@
       const cfg = q.config || (q.config = configInicial('codigo'));
       h += selectLenguaje(cfg.lenguaje || '', bloq);
       h += '<div class="campo"><label>Solución modelo o qué debe hacer el programa · ' + (iaCalifica() ? 'la IA la usa para calificar' : 'te sirve al revisarlo') + ' (el alumno no la ve)</label><textarea class="entrada mono" data-q-campo="respuesta" rows="5" maxlength="4000" spellcheck="false" wrap="off" placeholder="Ej. for i in range(1, 11):&#10;    print(i * 7)"' + dis(bloq) + '>' + esc(q.respuesta) + '</textarea>' +
-        '<span class="ayuda">El alumno escribe en un editor con colores' + (cfg.lenguaje ? ', botones de ayuda del lenguaje' : '') + (cfg.lenguaje === 'html' || cfg.lenguaje === 'javascript' ? ' y ▶ Ejecutar para probarlo sin salir del examen' : '') + '. Lo revisas tú en Resultados › Revisar.</span></div>' +
+        '<span class="ayuda">El alumno escribe en un editor con colores' + (cfg.lenguaje ? ', botones de ayuda del lenguaje' : '') + (['html', 'javascript', 'processing'].indexOf(cfg.lenguaje) >= 0 ? ' y ▶ Ejecutar para probarlo sin salir del examen' : '') + '. Lo revisas tú en Resultados › Revisar.</span></div>' +
         '<details style="margin-bottom:8px"><summary class="pequeno">Código inicial para el alumno (opcional)</summary>' +
         '<textarea class="entrada mono" data-c="plantilla" rows="4" maxlength="3000" spellcheck="false" wrap="off"' + dis(bloq) + '>' + esc(cfg.plantilla || '') + '</textarea>' +
         '<div class="ayuda">Si quieres que empiece con algo ya escrito (por ejemplo, el HTML al que le pondrá estilos).</div></details>';

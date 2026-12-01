@@ -462,13 +462,40 @@
     },
     processing: {
       ins: [
-        ['setup()', 'void setup() {\n    size(400, 400);\n    ¦\n}'], ['draw()', 'void draw() {\n    background(255);\n    ¦\n}'],
-        ['ellipse', 'ellipse(¦, , 50, 50);'], ['rect', 'rect(¦, , 50, 50);'], ['line', 'line(¦, , , );'], ['triangle', 'triangle(¦, , , , , );'], ['text', 'text("¦", 20, 20);'],
-        ['if', 'if (¦) {\n    \n}'], ['for', 'for (int i = 0; i < ¦; i++) {\n    \n}'], ['mousePressed()', 'void mousePressed() {\n    ¦\n}'], ['keyPressed()', 'void keyPressed() {\n    ¦\n}']
+        ['void setup()', 'void setup() {\n    size(400, 400);\n    ¦\n}', 'Se ejecuta una vez al inicio'],
+        ['void draw()', 'void draw() {\n    background(255);\n    ¦\n}', 'Se repite muchas veces por segundo'],
+        ['size', 'size(¦400, 400);', 'Tamaño de la ventana'], ['background', 'background(¦);', 'Color de fondo'],
+        ['if', 'if (¦) {\n    \n}'], ['if / else', 'if (¦) {\n    \n} else {\n    \n}'], ['else if', ' else if (¦) {\n    \n}'],
+        ['for', 'for (int i = 0; i < ¦; i++) {\n    \n}'], ['while', 'while (¦) {\n    \n}'],
+        ['int', 'int ¦ = 0;'], ['float', 'float ¦ = 0;'], ['boolean', 'boolean ¦ = false;'], ['String', 'String ¦ = "";'], ['color', 'color ¦ = color(255, 0, 0);'],
+        ['arreglo', 'int[] ¦ = new int[10];'], ['función', 'void ¦() {\n    \n}'],
+        ['mousePressed()', 'void mousePressed() {\n    ¦\n}', 'Se ejecuta al hacer clic'], ['keyPressed()', 'void keyPressed() {\n    ¦\n}', 'Se ejecuta al presionar una tecla'],
+        ['println', 'println(¦);', 'Muestra un texto en la consola']
       ],
-      ops: [['fill', 'fill(¦);'], ['stroke', 'stroke(¦);'], ['noStroke', 'noStroke();¦'], ['background', 'background(¦);'], ['int', 'int ¦ = 0;'], ['float', 'float ¦ = 0;'],
-        ['mouseX', 'mouseX¦'], ['mouseY', 'mouseY¦'], ['width', 'width¦'], ['height', 'height¦'], ['random', 'random(¦)'], ['println', 'println(¦);']],
-      opsTit: 'Funciones', inicial: '', corre: false
+      ops: [['ellipse', 'ellipse(¦, , 50, 50);'], ['circle', 'circle(¦, , 50);'], ['rect', 'rect(¦, , 50, 50);'], ['line', 'line(¦, , , );'], ['point', 'point(¦, );'],
+        ['triangle', 'triangle(¦, , , , , );'], ['arc', 'arc(¦, , 80, 80, 0, PI);'], ['text', 'text("¦", 20, 20);'], ['textSize', 'textSize(¦);'],
+        ['fill', 'fill(¦);'], ['stroke', 'stroke(¦);'], ['noFill', 'noFill();¦'], ['noStroke', 'noStroke();¦'], ['strokeWeight', 'strokeWeight(¦);'],
+        ['random', 'random(¦)'], ['map', 'map(¦, 0, width, 0, 255)'], ['dist', 'dist(¦, , , )'], ['mouseX', 'mouseX¦'], ['mouseY', 'mouseY¦'],
+        ['width', 'width¦'], ['height', 'height¦'], ['frameCount', 'frameCount¦'], ['key', 'key¦'], ['keyCode', 'keyCode¦'],
+        ['translate', 'translate(¦, );'], ['rotate', 'rotate(¦);'], ['pushMatrix', 'pushMatrix();\n¦\npopMatrix();']],
+      opsTit: 'Figuras, color y variables',
+      extra: { tit: 'ControlP5 (interfaz)', items: [
+        ['import + ControlP5', 'import controlP5.*;\nControlP5 cp5;\n¦', 'Va hasta arriba del programa'],
+        ['new ControlP5', 'cp5 = new ControlP5(this);¦', 'Dentro de setup()'],
+        ['addButton', 'cp5.addButton("¦")\n    .setPosition(20, 20)\n    .setSize(100, 30);'],
+        ['addSlider', 'cp5.addSlider("¦")\n    .setPosition(20, 60)\n    .setSize(200, 20)\n    .setRange(0, 255)\n    .setValue(128);'],
+        ['addToggle', 'cp5.addToggle("¦")\n    .setPosition(20, 100)\n    .setSize(50, 20);'],
+        ['addTextfield', 'cp5.addTextfield("¦")\n    .setPosition(20, 150)\n    .setSize(200, 30)\n    .setAutoClear(false);'],
+        ['addKnob', 'cp5.addKnob("¦")\n    .setPosition(20, 200)\n    .setRadius(40)\n    .setRange(0, 100);'],
+        ['addTextlabel', 'cp5.addTextlabel("¦")\n    .setText("Hola")\n    .setPosition(20, 20);'],
+        ['addRadioButton', 'cp5.addRadioButton("¦")\n    .setPosition(20, 20)\n    .setSize(20, 20)\n    .addItem("uno", 1)\n    .addItem("dos", 2);'],
+        ['addScrollableList', 'cp5.addScrollableList("¦")\n    .setPosition(20, 20)\n    .setSize(150, 120)\n    .addItem("Opción 1", 0)\n    .addItem("Opción 2", 1);'],
+        ['controlEvent()', 'void controlEvent(ControlEvent e) {\n    if (e.isFrom("¦")) {\n        \n    }\n}', 'Se ejecuta al usar cualquier control'],
+        ['getValue()', 'cp5.getController("¦").getValue()'],
+        ['getText()', 'cp5.get(Textfield.class, "¦").getText()'],
+        ['setColor…', '.setColorBackground(color(¦0, 0, 100))\n    .setColorForeground(color(0, 150, 255))\n    .setColorActive(color(0, 200, 255))']
+      ] },
+      inicial: '', corre: true
     },
     python: {
       ins: [
@@ -495,6 +522,7 @@
     const ayuda = lang === 'pseint'
       ? 'Escribe tu algoritmo (o usa los botones de la derecha) y pruébalo con ▶ Ejecutar las veces que quieras.' + (it.casos ? ' Al calificar se ejecuta con ' + it.casos + ' prueba' + (it.casos === 1 ? '' : 's') + ' con datos distintos.' : '')
       : lang === 'html' ? 'Escribe tu página (HTML con su &lt;style&gt;) y presiona ▶ Ejecutar para verla abajo.'
+        : lang === 'processing' ? 'Escribe tu programa de Processing (puedes usar ControlP5) y presiona ▶ Ejecutar: se dibuja abajo y puedes usar el mouse y el teclado. Lo que escribas con println sale debajo.'
         : lang === 'javascript' ? 'Escribe tu programa y presiona ▶ Ejecutar. Lo que muestres con console.log o alert aparece en la consola; si usa prompt(), ahí mismo escribes el dato.'
           : 'Escribe tu código (la tecla Tab pone sangría).' + (pal ? ' Los botones de la derecha insertan las instrucciones.' : '');
     return '<div class="ps' + (pal ? '' : ' sin-paleta') + '" data-lang="' + esc(lang) + '">' +
@@ -502,7 +530,7 @@
       (lang && NOMBRE_LENG[lang] ? '<div class="ps-leng">' + NOMBRE_LENG[lang] + '</div>' : '') +
       '<div class="ps-editor"><div class="ps-gutter" aria-hidden="true"></div><div class="ps-area"><pre class="ps-res" aria-hidden="true"></pre>' +
       '<textarea class="ps-codigo" data-resp maxlength="8000" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" placeholder="Escribe aquí tu código…" aria-label="Tu código">' + esc(codigo) + '</textarea></div></div>' +
-      (corre ? (lang === 'html' ? '<div class="ps-consola-cab"><span>Vista de tu página</span><span class="ps-estado"></span></div><div class="ps-vista"><div class="ps-ayuda">Presiona ▶ Ejecutar para ver tu página aquí.</div></div>' +
+      (corre ? (lang === 'html' || lang === 'processing' ? '<div class="ps-consola-cab"><span>' + (lang === 'html' ? 'Vista de tu página' : 'Ventana de tu programa') + '</span><span class="ps-estado"></span></div><div class="ps-vista"><div class="ps-ayuda">Presiona ▶ Ejecutar para ' + (lang === 'html' ? 'ver tu página' : 'ver tu programa funcionando') + ' aquí.</div></div>' +
         '<div class="ps-consola ps-consola-chica" hidden aria-live="polite"></div>'
         : '<div class="ps-consola-cab"><span>Consola</span><span class="ps-estado"></span></div>' +
         '<div class="ps-consola" aria-live="polite"><div class="ps-ayuda">Presiona <b>▶ Ejecutar</b> para probar tu ' + (lang === 'pseint' ? 'algoritmo. Si usa <b>Leer</b>' : 'programa. Si usa <b>prompt()</b>') + ', aquí escribes el dato y presionas Enter.</div></div>') : '') +
@@ -511,6 +539,7 @@
         (corre ? '<button type="button" class="btn ps-ejecutar">▶ Ejecutar</button><button type="button" class="btn secundario ps-detener" hidden>■ Detener</button>' : '') +
         '<div class="ps-tit">Instrucciones</div><div class="ps-paleta">' + pal.ins.map((b) => btn(b, 'ps-ins')).join('') + '</div>' +
         '<div class="ps-tit">' + esc(pal.opsTit) + '</div><div class="ps-ops">' + pal.ops.map((b) => btn(b, 'ps-op')).join('') + '</div>' +
+        (pal.extra ? '<div class="ps-tit">' + esc(pal.extra.tit) + '</div><div class="ps-ops ps-extra">' + pal.extra.items.map((b) => btn(b, 'ps-op ps-cp5')).join('') + '</div>' : '') +
         '</div>' : '') +
       '</div><div class="ayuda-tipo">' + ayuda + '</div>';
   }
@@ -681,6 +710,32 @@
         w.onerror = (e) => { e.preventDefault(); const l = (e.lineno || 0) - 2; marcarError(l); terminar('⚠ ' + (l > 0 ? 'Línea ' + l + ': ' : '') + (e.message || 'error').replace(/^Uncaught /, ''), 'ps-err'); };
       };
       bEj.addEventListener('click', () => { con.innerHTML = ''; empezar(); ejecutar([], 0); });
+    } else if (lang === 'processing') {
+      const chica = caja.querySelector('.ps-consola-chica');
+      let marco = null;
+      window.addEventListener('message', (e) => {
+        if (!marco || e.source !== marco.contentWindow || !e.data || !e.data.__vista) return;
+        const { t, x } = e.data;
+        if (t === 'tam') { marco.style.height = Math.min(700, Math.round(x[1] * Math.min(1, vista.clientWidth / x[0]))) + 'px'; marco.style.maxWidth = x[0] + 'px'; return; }
+        chica.hidden = false;
+        if (t === 'err') { marcarError(x[1]); escribirTexto('⚠ ' + (x[1] > 0 ? 'Línea ' + x[1] + ': ' : '') + x[0] + '\n', 'ps-err', chica); bEj.hidden = false; bDet.hidden = true; return; }
+        escribirTexto(x + '\n', t === 'aviso' ? 'ps-fin' : '', chica);
+      });
+      bEj.addEventListener('click', () => {
+        chica.innerHTML = ''; chica.hidden = true; lineaErr = 0; pintar();
+        const r = Procesa.pagina(ta.value);
+        if (r.error) { chica.hidden = false; marcarError(r.linea); escribirTexto('⚠ ' + (r.linea ? 'Línea ' + r.linea + ': ' : '') + r.error + '\n', 'ps-err', chica); return; }
+        marco = document.createElement('iframe');
+        marco.className = 'ps-marco ps-sketch';
+        marco.setAttribute('sandbox', 'allow-scripts');
+        marco.setAttribute('title', 'Ventana de tu programa');
+        marco.srcdoc = r.html;
+        vista.innerHTML = ''; vista.appendChild(marco);
+        bEj.hidden = true; bDet.hidden = false;
+        detener = () => { if (marco) { marco.remove(); marco = null; } vista.innerHTML = '<div class="ps-ayuda">Programa detenido. Presiona ▶ Ejecutar para volver a correrlo.</div>'; };
+        setTimeout(() => { bEj.hidden = false; bDet.hidden = false; }, 300);
+      });
+      bDet.addEventListener('click', () => { if (detener) { const d = detener; detener = null; d(); } bDet.hidden = true; bEj.hidden = false; });
     } else if (lang === 'html') {
       // Vista de la página en un marco aislado (sin acceso al examen); los enlaces no navegan
       const chica = caja.querySelector('.ps-consola-chica');
