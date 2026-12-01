@@ -1070,7 +1070,14 @@
       reloj.classList.toggle('critico', resta <= 3 * 60000);
       if (!avisado10 && resta <= 10 * 60000 && resta > 9 * 60000) { avisado10 = true; avisar('Quedan 10 minutos.', '', 5000); }
       if (!avisado5 && resta <= 5 * 60000 && resta > 4 * 60000) { avisado5 = true; avisar('Quedan 5 minutos. Revisa tus respuestas.', 'peligro', 6000); }
-      if (resta <= 0) enviarExamen('TIEMPO');
+      if (resta <= 0 && !E.envioProgramado) {
+        // Al terminar el tiempo todos envían a la vez: cada equipo espera un momento distinto (0–12 s)
+        // para no saturar el servidor. El servidor acepta respuestas hasta 2 minutos después.
+        E.envioProgramado = true;
+        bloquearRespuestas();
+        avisar('Se terminó el tiempo. Enviando tu examen…', 'peligro', 8000);
+        setTimeout(() => enviarExamen('TIEMPO'), Math.floor(Math.random() * 12000));
+      }
     };
     tic();
     E.tReloj = setInterval(tic, 1000);
@@ -1094,25 +1101,34 @@
     E.enviando = true;
     const btn = $('btn-env-ok');
     cargando(btn, true, 'Enviando…');
-    if (motivo === 'TIEMPO') avisar('Se terminó el tiempo. Enviando tu examen…', 'peligro', 8000);
-    for (let intento = 0; intento < 6; intento++) {
+    for (let intento = 0; intento < 7; intento++) {
       try {
-        await llamar('enviar', { codigo: E.codigo, token: E.token, respuestas: E.respuestas, motivo }, { reintentos: 1 });
+        await llamar('enviar', { codigo: E.codigo, token: E.token, respuestas: E.respuestas, motivo }, { reintentos: 0, espera: 45000 });
         terminar(motivo);
         return;
       } catch (err) {
-        if (!err.red) {
+        const ocupado = err.codigo === 'OCUPADO';
+        if (!err.red && !ocupado) {
           if (err.codigo === 'SESION_INVALIDA') { sesionPerdida(err.message); return; }
           avisar(err.message, 'peligro', 6000);
           break;
         }
-        avisar('Sin conexión. Reintentando el envío…', 'peligro', 4000);
-        await new Promise((r) => setTimeout(r, 3000 * (intento + 1)));
+        avisar(ocupado ? 'El servidor está atendiendo a otros alumnos. Reintentando el envío…' : 'Sin conexión. Reintentando el envío…', 'peligro', 4000);
+        // Espera creciente y con azar, para que los reintentos de todo el grupo no choquen entre sí
+        await new Promise((r) => setTimeout(r, 2000 * (intento + 1) + Math.floor(Math.random() * 3000)));
       }
     }
     E.enviando = false;
     cargando(btn, false);
-    if (motivo === 'TIEMPO') setTimeout(() => enviarExamen('TIEMPO'), 10000);
+    if (motivo === 'TIEMPO') setTimeout(() => enviarExamen('TIEMPO'), 8000 + Math.floor(Math.random() * 6000));
+  }
+
+  // Al acabarse el tiempo ya no se aceptan cambios mientras se envía
+  function bloquearRespuestas() {
+    const zona = $('ex-hoja');
+    if (!zona) return;
+    zona.querySelectorAll('input, textarea, select, button').forEach((el) => { el.disabled = true; });
+    zona.querySelectorAll('[contenteditable="true"]').forEach((el) => el.setAttribute('contenteditable', 'false'));
   }
 
   function terminar(motivo) {
