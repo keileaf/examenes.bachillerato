@@ -649,3 +649,46 @@ ol.ordenar { list-style: none; padding: 0; margin: 0; display: flex; flex-direct
 .ed-cat { border: 1px solid var(--linea, #e3e8ef); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fbfcfe; }
 .ed-cat-cab { display: grid; grid-template-columns: 1fr 90px 32px; gap: 8px; align-items: center; margin-bottom: 6px; }
 .ed-cat-cab.sin-cant { grid-template-columns: 1fr 32px; }
+/* ───── PSeInt ───── */
+.ps { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; align-items: start; }
+.ps-editor { display: flex; border: 1px solid #2b3245; border-radius: 10px; overflow: hidden; background: #1e2433; height: 300px; }
+.ps-gutter { flex: 0 0 auto; width: 2.8em; padding: 10px 6px 10px 0; overflow: hidden; background: #181d29; color: #5c6680; text-align: right; user-select: none;
+  font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: .9rem; line-height: 1.55; }
+.ps-gutter span { display: block; }
+.ps-gutter span.err { color: #fff; background: #c0392b; border-radius: 0 4px 4px 0; }
+.ps-area { position: relative; flex: 1 1 auto; min-width: 0; }
+.ps-res, .ps-codigo { position: absolute; inset: 0; margin: 0; padding: 10px 12px; border: 0; font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: .9rem; line-height: 1.55; tab-size: 4; white-space: pre; overflow: auto; box-sizing: border-box; letter-spacing: 0; }
+.ps-res { color: #e6e9ef; pointer-events: none; overflow: hidden; }
+.ps-res .ln { display: block; min-height: 1.55em; }
+.ps-codigo { background: transparent; color: transparent; caret-color: #fff; resize: none; outline: none; }
+.ps-codigo::selection { background: rgba(130, 170, 255, .35); color: transparent; }
+.ps-consola-cab { display: flex; justify-content: space-between; margin-top: 8px; font-size: .78rem; font-weight: 700; color: var(--tinta-3); text-transform: uppercase; letter-spacing: .05em; }
+.ps-estado { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--ok); }
+.ps-consola { background: #0f1420; color: #d9f2d0; border-radius: 10px; padding: 10px 12px; min-height: 110px; max-height: 220px; overflow: auto; margin-top: 4px;
+  font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: .88rem; line-height: 1.5; }
+.ps-l { white-space: pre-wrap; word-break: break-word; min-height: 1.5em; }
+.ps-l.ps-err { color: #ff8a80; } .ps-l.ps-fin { color: #7f8aa3; font-style: italic; }
+.ps-ayuda { color: #7f8aa3; font-family: inherit; font-size: .82rem; }
+.ps-in { background: #1e2a3d; color: #fff; border: 1px solid #4a90e2; border-radius: 4px; padding: 1px 6px; font: inherit; min-width: 14em; outline: none; }
+.ps-eco { color: #ffd479; }
+.ps-der { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 90px; }
+.ps-ejecutar { background: var(--ok, #2e7d4f); border-color: var(--ok, #2e7d4f); color: #fff; font-weight: 700; }
+.ps-tit { font-size: .74rem; font-weight: 700; color: var(--tinta-3); text-transform: uppercase; letter-spacing: .05em; margin-top: 6px; }
+.ps-paleta { display: flex; flex-direction: column; gap: 4px; }
+.ps-ops { display: flex; flex-wrap: wrap; gap: 4px; }
+.ps-ins, .ps-op { border: 1px solid var(--campo); background: #fff; border-radius: 6px; padding: 5px 8px; text-align: left; cursor: pointer; font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: .82rem; color: #6a3fb0; font-weight: 600; }
+.ps-op { color: var(--marino); padding: 4px 7px; }
+.ps-ins:hover, .ps-op:hover { background: var(--acento-suave); }
+@media (max-width: 760px) {
+  .ps { grid-template-columns: 1fr; }
+  .ps-der { position: static; order: -1; }
+  .ps-paleta { flex-direction: row; flex-wrap: wrap; }
+  .ps-editor { height: 260px; }
+}
+/* Editor del docente · PSeInt */
+.ed-caso { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 8px; align-items: start; margin-bottom: 6px; }
+.ed-caso textarea { min-height: 54px; }
+.ps-prueba-res { margin-top: 6px; font-size: .85rem; }
+.ps-prueba-res .ok { color: var(--ok); } .ps-prueba-res .mal { color: var(--peligro, #c0392b); }
