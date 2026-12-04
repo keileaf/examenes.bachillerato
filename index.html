@@ -59,14 +59,23 @@
         <div class="fila-2">
           <div class="campo">
             <label for="in-correo">Correo electrónico <span class="req">*</span></label>
-            <input id="in-correo" class="entrada" type="email" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" placeholder="Ej. nombre@gmail.com">
+            <div style="display:flex;gap:6px"><input id="in-correo" class="entrada" style="flex:1;min-width:0" type="email" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" placeholder="Ej. nombre@gmail.com"><button type="button" class="btn secundario" data-arroba="in-correo" title="Escribir @ (arroba)" style="padding:0 14px;font-size:1.15em">@</button></div>
           </div>
           <div class="campo">
             <label for="in-correo2">Escríbelo otra vez <span class="req">*</span></label>
-            <input id="in-correo2" class="entrada" type="email" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email">
+            <div style="display:flex;gap:6px"><input id="in-correo2" class="entrada" style="flex:1;min-width:0" type="email" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email"><button type="button" class="btn secundario" data-arroba="in-correo2" title="Escribir @ (arroba)" style="padding:0 14px;font-size:1.15em">@</button></div>
           </div>
         </div>
-        <span class="ayuda" style="display:block;margin:-6px 0 12px">A este correo te llegará tu examen calificado. Revisa que esté bien escrito.</span>
+        <span class="ayuda" style="display:block;margin:-6px 0 8px">A este correo te llegará tu examen calificado. Revisa que esté bien escrito.</span>
+        <details style="margin:0 0 14px;font-size:.92em">
+          <summary style="cursor:pointer;font-weight:600">¿Cómo escribo la @ (arroba)?</summary>
+          <ul style="margin:8px 0 0 18px;line-height:1.75">
+            <li>La forma más fácil: da clic en el botón <b>@</b> que está junto al cuadro.</li>
+            <li><b>Teclado en español (México / Latinoamérica):</b> mantén presionada la tecla <kbd>Alt Gr</kbd> (a la <b>derecha</b> de la barra espaciadora) y presiona <kbd>Q</kbd>. Si tu teclado no tiene Alt Gr: <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Q</kbd>.</li>
+            <li><b>Teclado en inglés:</b> mantén <kbd>Shift</kbd> (la flecha hacia arriba ⇧) y presiona <kbd>2</kbd>.</li>
+            <li><b>Con cualquier teclado que tenga números a la derecha:</b> mantén presionada <kbd>Alt</kbd> (a la <b>izquierda</b> de la barra espaciadora), escribe <kbd>6</kbd> y luego <kbd>4</kbd> en esos números, y suelta <kbd>Alt</kbd>.</li>
+          </ul>
+        </details>
         </div>
         <div id="datos-admision">
         <div class="campo">
