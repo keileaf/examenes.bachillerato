@@ -64,6 +64,15 @@
   $('in-promedio').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); });
   // La confirmación del correo se escribe a mano (no se pega), para detectar errores de dedo
   $('in-correo2').addEventListener('paste', (e) => e.preventDefault());
+  // Botón «@» para quien no encuentra la arroba en el teclado: la escribe donde está el cursor
+  document.querySelectorAll('[data-arroba]').forEach((b) => b.addEventListener('click', () => {
+    const c = $(b.dataset.arroba);
+    const ini = c.selectionStart == null ? c.value.length : c.selectionStart, fin = c.selectionEnd == null ? ini : c.selectionEnd;
+    c.value = c.value.slice(0, ini) + '@' + c.value.slice(fin);
+    c.focus();
+    try { c.setSelectionRange(ini + 1, ini + 1); } catch (e) { /* type=email no siempre deja mover el cursor */ }
+    c.classList.remove('error');
+  }));
   const correoValido = (c) => /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(c) && c.indexOf('..') < 0;
   $('form-datos').addEventListener('submit', (e) => {
     e.preventDefault();
