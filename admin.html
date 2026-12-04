@@ -101,6 +101,7 @@
             <button class="btn secundario" id="btn-analisis" disabled>📊 Análisis</button>
             <button class="btn secundario" id="btn-pdfs" disabled>📄 PDF de cada alumno</button>
             <button class="btn secundario" id="btn-evidencias">📁 Evidencias</button>
+            <button class="btn secundario" id="btn-correo-alumnos" hidden title="Envía a cada alumno su examen calificado a su correo">📧 Enviar a los alumnos</button>
             <button class="btn secundario" id="btn-ia-abiertas" hidden title="La IA califica las preguntas abiertas que quedaron pendientes">✨ Calificar abiertas con IA</button>
             <button class="btn secundario" id="btn-csv">Descargar CSV</button>
           </div>
@@ -293,6 +294,21 @@
       <div class="acciones">
         <button class="btn secundario" data-cerrar>Cerrar</button>
         <button class="btn" id="ev-ok">📁 Elegir carpeta y guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: enviar exámenes calificados por correo -->
+  <div class="modal-fondo" id="m-correo" hidden>
+    <div class="modal ancho">
+      <h2>Enviar exámenes calificados</h2>
+      <p class="suave pequeno">Cada alumno recibe <b>solo su examen</b> calificado (PDF) en el correo que registró al iniciar. El remitente es <b>Sistema: Bachillerato</b>.</p>
+      <div id="co-resumen"></div>
+      <label class="pequeno" id="co-reenviar-caja" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="co-reenviar"> Volver a enviar también a quienes ya se les envió</label>
+      <div id="msg-co"></div>
+      <div class="acciones">
+        <button class="btn secundario" data-cerrar id="co-cerrar">Cerrar</button>
+        <button class="btn" id="co-ok">📧 Enviar</button>
       </div>
     </div>
   </div>
