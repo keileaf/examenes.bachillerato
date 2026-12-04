@@ -368,6 +368,7 @@
   $('btn-analisis').addEventListener('click', () => window.Analisis.abrir(A.resExamen, A.resGrupo));
   $('btn-pdfs').addEventListener('click', () => window.Analisis.pdf(A.resExamen, null, $('btn-pdfs'), A.resGrupo));
   $('btn-evidencias').addEventListener('click', () => window.Analisis.evidencias(A.resExamen));
+  $('btn-correo-alumnos').addEventListener('click', () => abrirCorreo());
   $('btn-ia-abiertas').addEventListener('click', async () => {
     const btn = $('btn-ia-abiertas');
     cargando(btn, true, 'Calificando…');
@@ -393,13 +394,15 @@
     const pendientesEx = A.resExamen && delExamen.some((r) => r.estado === 'POR_REVISAR');
     $('btn-ia-abiertas').hidden = !(pendientesEx && A.datos.sesion && A.datos.sesion.iaCalifica);
     $('btn-pdfs').disabled = !A.resExamen;
+    $('btn-correo-alumnos').hidden = !(A.resExamen && res.some((r) => r.correo));
     $('cnt-revisar').hidden = !porRevisar;
     $('cnt-revisar').textContent = porRevisar;
     const conEscuela = res.some((r) => r.escuela);
     let html = '<thead><tr><th>Alumno</th><th>Grupo</th>' + (conEscuela ? '<th>Escuela</th><th>Prom.</th>' : '') + '<th>Calificación</th><th>Puntos</th><th>Advert.</th><th>Envío</th><th>Estado</th><th></th></tr></thead><tbody>';
     if (!res.length) html += '<tr><td colspan="10" class="vacio">Aún no hay exámenes enviados.</td></tr>';
     res.forEach((r) => {
-      html += '<tr><td><b>' + esc(r.nombre + ' ' + r.apellidos) + '</b><div class="pequeno suave mono">' + esc(r.codigo) + ' · ' + esc(r.examen) + '</div></td>' +
+      html += '<tr><td><b>' + esc(r.nombre + ' ' + r.apellidos) + '</b><div class="pequeno suave mono">' + esc(r.codigo) + ' · ' + esc(r.examen) + '</div>' +
+        (r.correo ? '<div class="pequeno suave" title="' + esc(r.correo) + '">' + (r.correo_enviado ? '✉️ Enviado ' + fechaHora(r.correo_enviado) : '✉️ ' + esc(r.correo)) + '</div>' : '') + '</td>' +
         '<td>' + esc(r.grupo || '—') + '</td>' + (conEscuela ? '<td>' + esc(r.escuela) + '</td><td>' + esc(r.promedio) + '</td>' : '') +
         '<td><span class="calif">' + r.calificacion.toFixed(1) + '</span></td>' +
         '<td>' + fmt(r.puntos) + ' / ' + fmt(r.puntos_max) + '<div class="pequeno suave">' + r.porcentaje + '%</div></td>' +
@@ -408,7 +411,8 @@
         '<td><span class="estado ' + r.estado + '">' + (r.estado === 'POR_REVISAR' ? 'POR REVISAR (' + r.por_revisar + ')' : 'COMPLETO') + '</span>' +
         (Number(r.revision_ia) ? '<div class="pequeno suave" title="Preguntas abiertas calificadas por la IA">🤖 ' + r.revision_ia + ' por IA</div>' : '') + '</td>' +
         '<td class="nowrap"><button class="btn secundario chico" data-ver="' + esc(r.codigo) + '">Revisar</button> ' +
-        '<button class="btn secundario chico" data-pdf="' + esc(r.codigo) + '" data-ex="' + esc(r.examen_id) + '" title="Descargar su examen evaluado en PDF">PDF</button></td></tr>';
+        '<button class="btn secundario chico" data-pdf="' + esc(r.codigo) + '" data-ex="' + esc(r.examen_id) + '" title="Descargar su examen evaluado en PDF">PDF</button>' +
+        (r.correo ? ' <button class="btn secundario chico" data-correo="' + esc(r.codigo) + '" title="' + (r.correo_enviado ? 'Volver a enviar' : 'Enviar') + ' su examen calificado a ' + esc(r.correo) + '">✉️</button>' : '') + '</td></tr>';
     });
     $('tabla-resultados').innerHTML = html + '</tbody>';
   }
@@ -418,10 +422,101 @@
     if (b) { abrirDetalle(b.dataset.ver); return; }
     const p = e.target.closest('[data-pdf]');
     if (p) window.Analisis.pdf(p.dataset.ex, [p.dataset.pdf], p);
+    const c = e.target.closest('[data-correo]');
+    if (c) abrirCorreo(c.dataset.correo);
+  });
+
+  // ───────────── Enviar exámenes calificados por correo ─────────────
+  // Cada alumno recibe solo su PDF. El PDF se arma aquí (igual que «PDF de cada alumno») y lo manda el servidor.
+  const CO = { lista: [], uno: '' };
+  function candidatosCorreo() {
+    return A.datos.resultados.filter((r) => r.examen_id === A.resExamen && (!A.resGrupo || r.grupo === A.resGrupo) && (!CO.uno || r.codigo === CO.uno));
+  }
+  function pintarCorreo() {
+    const todos = candidatosCorreo();
+    const reenviar = $('co-reenviar').checked;
+    const sinCorreo = todos.filter((r) => !r.correo);
+    const porRevisar = todos.filter((r) => r.correo && r.estado === 'POR_REVISAR');
+    const yaEnviados = todos.filter((r) => r.correo && r.estado !== 'POR_REVISAR' && r.correo_enviado);
+    CO.lista = todos.filter((r) => r.correo && r.estado !== 'POR_REVISAR' && (reenviar || !r.correo_enviado))
+      .sort((a, b) => (a.apellidos + a.nombre).localeCompare(b.apellidos + b.nombre, 'es'));
+    const li = (t, n, cls) => n ? '<li' + (cls ? ' class="' + cls + '"' : '') + '>' + t + '</li>' : '';
+    $('co-resumen').innerHTML = (CO.uno && todos[0] ? '<p><b>' + esc(todos[0].nombre + ' ' + todos[0].apellidos) + '</b> · ' + esc(todos[0].correo || 'sin correo') + '</p>' : '') +
+      '<ul class="pequeno" style="margin:8px 0 0 18px;line-height:1.7">' +
+      li('<b>' + CO.lista.length + '</b> correo' + (CO.lista.length === 1 ? '' : 's') + ' por enviar', 1) +
+      li(yaEnviados.length + ' ya enviado' + (yaEnviados.length === 1 ? '' : 's') + (reenviar ? ' (se volverán a enviar)' : ' (no se repiten)'), yaEnviados.length) +
+      li(porRevisar.length + ' con respuestas por revisar: no se envían hasta que termines de calificarlos', porRevisar.length, 'texto-aviso') +
+      li(sinCorreo.length + ' sin correo registrado', sinCorreo.length) + '</ul>' +
+      '<p class="pequeno suave" id="co-cuota" style="margin-top:8px">' + (CO.cuota != null ? 'Correos disponibles hoy: ' + CO.cuota : 'Consultando correos disponibles…') + '</p>';
+    $('co-reenviar-caja').hidden = !yaEnviados.length;
+    $('co-ok').disabled = !CO.lista.length;
+    $('co-ok').textContent = '📧 Enviar ' + (CO.lista.length || '') + ' correo' + (CO.lista.length === 1 ? '' : 's');
+  }
+  $('co-reenviar').addEventListener('change', pintarCorreo);
+  async function abrirCorreo(uno) {
+    if (!A.resExamen) return;
+    CO.uno = uno || ''; CO.cuota = null;
+    $('co-reenviar').checked = false;
+    $('msg-co').innerHTML = '';
+    pintarCorreo();
+    $('m-correo').hidden = false;
+    try { CO.cuota = (await api('correoEstado', {})).cuota; } catch (err) { $('msg-co').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>'; }
+    if (!$('m-correo').hidden) pintarCorreo();
+  }
+  function aBase64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  $('co-ok').addEventListener('click', async () => {
+    const lista = CO.lista.slice();
+    if (!lista.length) return;
+    if (CO.cuota != null && lista.length > CO.cuota) {
+      $('msg-co').innerHTML = '<div class="mensaje aviso">Hoy solo quedan ' + CO.cuota + ' correos disponibles. Se enviarán los primeros ' + CO.cuota + '; el resto, mañana con este mismo botón.</div>';
+    }
+    const btn = $('co-ok');
+    cargando(btn, true, 'Enviando…');
+    $('co-cerrar').disabled = true;
+    let enviados = 0;
+    const fallas = [];
+    try {
+      for (let i = 0; i < lista.length; i += 8) {
+        const lote = lista.slice(i, i + 8);
+        const d = await api('examenReportes', { examen_id: A.resExamen, codigos: lote.map((r) => r.codigo) }, { espera: 90000 });
+        const porCodigo = {};
+        d.reportes.forEach((r) => { porCodigo[r.codigo] = r; });
+        for (const r of lote) {
+          $('msg-co').innerHTML = '<div class="mensaje info">Enviando ' + (enviados + fallas.length + 1) + ' de ' + lista.length + ': ' + esc(r.nombre + ' ' + r.apellidos) + '…</div>';
+          try {
+            const rep = porCodigo[r.codigo];
+            if (!rep) throw new Error('No se encontró su examen.');
+            const bytes = await window.GenPDF.examenEvaluado(d, rep);
+            const nombre = 'Examen calificado - ' + d.examen.titulo + ' - ' + rep.alumno.apellidos + ' ' + rep.alumno.nombre;
+            const x = await api('correoEnviar', { examen_id: A.resExamen, codigo: r.codigo, pdf: aBase64(bytes), nombre_archivo: nombre }, { espera: 90000 });
+            r.correo_enviado = x.correo_enviado;
+            CO.cuota = x.cuota;
+            enviados++;
+          } catch (err) {
+            if (err.codigo === 'SIN_CUOTA' || err.codigo === 'SIN_CARTERO') throw err;
+            fallas.push(r.nombre + ' ' + r.apellidos + ': ' + err.message);
+          }
+        }
+      }
+    } catch (err) {
+      fallas.push(err.message);
+    } finally {
+      cargando(btn, false);
+      $('co-cerrar').disabled = false;
+      pintarResultados();
+      pintarCorreo();
+      $('msg-co').innerHTML = (enviados ? '<div class="mensaje info">✓ Se enviaron ' + enviados + ' correo' + (enviados === 1 ? '' : 's') + '.</div>' : '') +
+        (fallas.length ? '<div class="mensaje error">No se pudo enviar:<br>' + fallas.map(esc).join('<br>') + '</div>' : '');
+      if (enviados) avisar('Exámenes enviados por correo: ' + enviados, 'ok', 6000);
+    }
   });
 
   $('btn-csv').addEventListener('click', () => {
-    const cols = ['codigo', 'examen', 'grupo', 'nombre', 'apellidos', 'escuela', 'promedio', 'calificacion', 'puntos', 'puntos_max', 'porcentaje', 'advertencias', 'motivo_envio', 'minutos_usados', 'estado'];
+    const cols = ['codigo', 'examen', 'grupo', 'nombre', 'apellidos', 'correo', 'escuela', 'promedio', 'calificacion', 'puntos', 'puntos_max', 'porcentaje', 'advertencias', 'motivo_envio', 'minutos_usados', 'estado'];
     const lista = A.datos.resultados.filter((r) => (!A.resExamen || r.examen_id === A.resExamen) && (!A.resGrupo || r.grupo === A.resGrupo));
     const filas = [cols.join(',')].concat(lista.map((r) => cols.map((c) => '"' + String(r[c] == null ? '' : r[c]).replace(/"/g, '""') + '"').join(',')));
     const blob = new Blob(['﻿' + filas.join('\n')], { type: 'text/csv;charset=utf-8' });

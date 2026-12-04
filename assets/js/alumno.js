@@ -47,6 +47,7 @@
       if (r.situacion === 'NUEVO') {
         $('datos-examen-titulo').textContent = [r.examen.titulo, r.examen.nivel, r.examen.grupo ? 'Grupo ' + r.examen.grupo : ''].filter(Boolean).join(' · ');
         $('datos-admision').hidden = !r.examen.esAdmision;
+        $('datos-correo').hidden = !!r.examen.esAdmision;
         mostrar('p-datos');
         setTimeout(() => $('in-nombre').focus(), 50);
       } else {
@@ -61,9 +62,12 @@
   // ───────────── 2. Datos ─────────────
   $('btn-datos-atras').addEventListener('click', () => mostrar('p-codigo'));
   $('in-promedio').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); });
+  // La confirmación del correo se escribe a mano (no se pega), para detectar errores de dedo
+  $('in-correo2').addEventListener('paste', (e) => e.preventDefault());
+  const correoValido = (c) => /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(c) && c.indexOf('..') < 0;
   $('form-datos').addEventListener('submit', (e) => {
     e.preventDefault();
-    const campos = { nombre: $('in-nombre'), apellidos: $('in-apellidos'), escuela: $('in-escuela'), promedio: $('in-promedio') };
+    const campos = { nombre: $('in-nombre'), apellidos: $('in-apellidos'), escuela: $('in-escuela'), promedio: $('in-promedio'), correo: $('in-correo'), correo2: $('in-correo2') };
     Object.values(campos).forEach((c) => c.classList.remove('error'));
     const d = {};
     for (const k in campos) d[k] = campos[k].value.replace(/\s+/g, ' ').trim();
@@ -74,13 +78,24 @@
       if (d.escuela.length < 2) faltan.push('escuela');
       const prom = Number(d.promedio.replace(',', '.'));
       if (!d.promedio || !isFinite(prom) || prom < 5 || prom > 10) faltan.push('promedio');
-    } else { delete d.escuela; delete d.promedio; }
+      delete d.correo; delete d.correo2;
+    } else {
+      delete d.escuela; delete d.promedio;
+      d.correo = d.correo.replace(/\s+/g, '').toLowerCase(); d.correo2 = d.correo2.replace(/\s+/g, '').toLowerCase();
+      if (!correoValido(d.correo)) faltan.push('correo');
+      else if (d.correo !== d.correo2) faltan.push('correo2');
+    }
     if (faltan.length) {
       faltan.forEach((k) => campos[k].classList.add('error'));
       campos[faltan[0]].focus();
-      mensaje('msg-datos', faltan.includes('promedio') && faltan.length === 1 ? 'Escribe tu promedio aproximado entre 5.0 y 10.0.' : 'Todos los campos son obligatorios.');
+      const solo = faltan.length === 1 ? faltan[0] : '';
+      mensaje('msg-datos', solo === 'promedio' ? 'Escribe tu promedio aproximado entre 5.0 y 10.0.'
+        : solo === 'correo' && d.nombre && d.apellidos ? 'Revisa tu correo: debe ser como nombre@gmail.com.'
+        : solo === 'correo2' ? 'Los dos correos no coinciden. Escríbelos otra vez con cuidado.'
+        : 'Todos los campos son obligatorios.');
       return;
     }
+    delete d.correo2;
     mensaje('msg-datos', '');
     E.datos = d;
     prepararReglas({ nombre: d.nombre });
