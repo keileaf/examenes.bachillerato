@@ -31,6 +31,7 @@
         </div>
         <div id="msg-login"></div>
         <button class="btn grande bloque" id="btn-login" type="submit">Entrar</button>
+        <p style="text-align:center;margin:14px 0 0"><a href="#" id="lnk-olvido" class="pequeno">¿Olvidaste tu contraseña?</a></p>
       </form>
     </div>
   </section>
@@ -43,7 +44,7 @@
       <div class="der">
         <span class="pequeno" id="txt-actualizado"></span>
         <span class="cuenta-usuario"><b id="txt-nombre"></b></span>
-        <button class="btn secundario chico" id="btn-clave">Cambiar contraseña</button>
+        <button class="btn secundario chico" id="btn-clave">Mi cuenta</button>
         <button class="btn secundario chico" id="btn-salir">Salir</button>
       </div>
     </div></header>
@@ -129,7 +130,7 @@
           <div class="herr"><button class="btn" id="btn-nuevo-prof">+ Nuevo profesor</button></div>
         </div>
         <div class="panel"><div class="tabla-env"><table class="tabla" id="tabla-prof"></table></div></div>
-        <p class="pequeno suave" style="margin-top:10px">Cada profesor solo ve sus exámenes, sus códigos y sus resultados. Tú ves todo.</p>
+        <p class="pequeno suave" style="margin-top:10px">Cada profesor solo ve sus exámenes, sus códigos y sus resultados. Los <b>superusuarios</b> ven y administran todo, igual que tú.</p>
       </div>
     </div>
   </section>
@@ -244,6 +245,7 @@
         <div class="campo"><label for="prof-correo">Correo</label><input class="entrada" id="prof-correo" type="email" maxlength="120"></div>
       </div>
       <label class="casilla" id="prof-activo-caja"><input type="checkbox" id="prof-activo" checked> <span>Cuenta activa (puede entrar)</span></label>
+      <label class="casilla"><input type="checkbox" id="prof-super"> <span><b>Superusuario</b>: ve y administra todo (exámenes, resultados y profesores de todos), igual que tú.</span></label>
       <div id="msg-prof"></div>
       <div class="acciones">
         <button type="button" class="btn secundario" data-cerrar>Cancelar</button>
@@ -268,16 +270,42 @@
   <!-- Modal: cambiar contraseña -->
   <div class="modal-fondo" id="m-clave" hidden>
     <form class="modal" id="form-clave">
-      <h2>Cambiar contraseña</h2>
-      <div class="campo"><label for="cl-actual">Contraseña actual</label><input class="entrada" id="cl-actual" type="password" autocomplete="current-password"></div>
+      <h2>Mi cuenta</h2>
+      <div class="campo"><label for="cl-correo">Correo para recuperar tu contraseña</label><input class="entrada" id="cl-correo" type="email" maxlength="120" autocomplete="email" placeholder="Cargando…"><span class="ayuda">Si olvidas tu contraseña, aquí te llegará un código para crear una nueva.</span></div>
       <div class="fila-2">
-        <div class="campo"><label for="cl-nueva">Nueva contraseña</label><input class="entrada" id="cl-nueva" type="password" autocomplete="new-password"><span class="ayuda">Mínimo 8 caracteres.</span></div>
+        <div class="campo"><label for="cl-nueva">Nueva contraseña <span class="suave">(opcional)</span></label><input class="entrada" id="cl-nueva" type="password" autocomplete="new-password"><span class="ayuda">Mínimo 8 caracteres. Déjala vacía si no quieres cambiarla.</span></div>
         <div class="campo"><label for="cl-nueva2">Repite la nueva</label><input class="entrada" id="cl-nueva2" type="password" autocomplete="new-password"></div>
       </div>
+      <div class="campo"><label for="cl-actual">Tu contraseña actual <span class="req">*</span></label><input class="entrada" id="cl-actual" type="password" autocomplete="current-password"><span class="ayuda">Para confirmar que eres tú.</span></div>
       <div id="msg-clave"></div>
       <div class="acciones">
         <button type="button" class="btn secundario" data-cerrar>Cancelar</button>
-        <button type="submit" class="btn" id="btn-clave-ok">Cambiar</button>
+        <button type="submit" class="btn" id="btn-clave-ok">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal: ¿olvidaste tu contraseña? -->
+  <div class="modal-fondo" id="m-olvido" hidden>
+    <form class="modal" id="form-olvido" autocomplete="off">
+      <h2>Restablecer contraseña</h2>
+      <div id="ol-paso1">
+        <p class="suave pequeno">Escribe tu usuario. Te enviaremos un código de 6 dígitos al correo que tienes registrado.</p>
+        <div class="campo"><label for="ol-usuario">Usuario</label><input class="entrada" id="ol-usuario" autocapitalize="off" spellcheck="false" placeholder="ej. ana.laura"></div>
+      </div>
+      <div id="ol-paso2" hidden>
+        <p class="suave pequeno" id="ol-aviso"></p>
+        <div class="campo"><label for="ol-codigo">Código de 6 dígitos</label><input class="entrada mono" id="ol-codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="letter-spacing:6px;font-size:1.3em;max-width:220px"></div>
+        <div class="fila-2">
+          <div class="campo"><label for="ol-nueva">Nueva contraseña</label><input class="entrada" id="ol-nueva" type="password" autocomplete="new-password"><span class="ayuda">Mínimo 8 caracteres.</span></div>
+          <div class="campo"><label for="ol-nueva2">Repite la nueva</label><input class="entrada" id="ol-nueva2" type="password" autocomplete="new-password"></div>
+        </div>
+        <p class="pequeno"><a href="#" id="ol-reenviar">¿No te llegó? Enviar otro código</a></p>
+      </div>
+      <div id="msg-olvido"></div>
+      <div class="acciones">
+        <button type="button" class="btn secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn" id="btn-olvido-ok">Enviar código</button>
       </div>
     </form>
   </div>
