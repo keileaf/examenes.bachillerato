@@ -707,3 +707,8 @@ ol.ordenar { list-style: none; padding: 0; margin: 0; display: flex; flex-direct
 
 /* Teclas en la ayuda para escribir la arroba */
 kbd { display: inline-block; padding: 1px 6px; border: 1px solid #b9c2d0; border-bottom-width: 2px; border-radius: 4px; background: #f6f8fb; font: 600 .85em/1.4 ui-monospace, Consolas, monospace; color: #1f2a44; white-space: nowrap; }
+
+/* Selección de resultados para eliminar */
+.tabla .col-sel { width: 34px; text-align: center; padding-left: 10px; padding-right: 4px; }
+.tabla .col-sel input { width: 17px; height: 17px; cursor: pointer; accent-color: var(--marino-2, #1f2a44); }
+.tabla tr.sel td { background: #fff6e5; }
