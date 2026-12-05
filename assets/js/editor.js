@@ -54,7 +54,7 @@
     const carpeta = A.carpetaSel && A.carpetaSel !== '__sin' && A.carpetaSel !== '__arch' ? A.carpetaSel : '';
     return {
       tipo_examen: A.tipoSel || 'PERIODO_1', carpeta,
-      docente: (A.ses && A.ses.rol !== 'admin' && A.ses.nombre) || '', semestre: ultimoSemestre(), fecha_aplicacion: '', valor_porcentaje: 35,
+      docente: (A.ses && A.ses.usuario !== 'admin' && A.ses.nombre) || '', semestre: ultimoSemestre(), fecha_aplicacion: '', valor_porcentaje: 35,
       titulo: '', materia: (P().A.ses && P().A.ses.materia) || '', nivel: '', duracion_min: 50, max_advertencias: 3, pin_aplicador: '', seguridad: 'COMPLETA',
       aleatorizar_opciones: true, aleatorizar_preguntas: false, instrucciones: 'Haz tus procedimientos en una hoja. No se permite el uso de celular.', activo: true
     };

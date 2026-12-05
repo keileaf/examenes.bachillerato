@@ -41,6 +41,56 @@
 
   $('btn-salir').addEventListener('click', () => { sessionStorage.removeItem(CLAVE_TOKEN); location.reload(); });
 
+  // ───────────── ¿Olvidaste tu contraseña? (código por correo) ─────────────
+  const OL = { paso: 1 };
+  function olvidoPaso(n) {
+    OL.paso = n;
+    $('ol-paso1').hidden = n !== 1; $('ol-paso2').hidden = n !== 2;
+    $('btn-olvido-ok').textContent = n === 1 ? 'Enviar código' : 'Cambiar contraseña';
+  }
+  $('lnk-olvido').addEventListener('click', (e) => {
+    e.preventDefault();
+    $('form-olvido').reset(); $('msg-olvido').innerHTML = '';
+    $('ol-usuario').value = $('in-usuario').value.trim();
+    olvidoPaso(1);
+    $('m-olvido').hidden = false;
+    setTimeout(() => $(($('ol-usuario').value ? 'btn-olvido-ok' : 'ol-usuario')).focus(), 50);
+  });
+  async function pedirCodigo() {
+    const usuario = $('ol-usuario').value.trim().toLowerCase();
+    if (!usuario) { $('msg-olvido').innerHTML = '<div class="mensaje error">Escribe tu usuario.</div>'; return; }
+    const r = await llamar('claveOlvido', { usuario });
+    $('ol-aviso').textContent = r.mensaje + ' El código vence en 15 minutos.';
+    olvidoPaso(2);
+    setTimeout(() => $('ol-codigo').focus(), 50);
+  }
+  $('ol-codigo').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+  $('ol-reenviar').addEventListener('click', async (e) => {
+    e.preventDefault();
+    $('msg-olvido').innerHTML = '';
+    try { await pedirCodigo(); avisar('Código reenviado', 'ok'); } catch (err) { $('msg-olvido').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>'; }
+  });
+  $('form-olvido').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('msg-olvido').innerHTML = '';
+    const btn = $('btn-olvido-ok');
+    cargando(btn, true, OL.paso === 1 ? 'Enviando…' : 'Guardando…');
+    try {
+      if (OL.paso === 1) { await pedirCodigo(); return; }
+      if ($('ol-codigo').value.length !== 6) throw new Error('Escribe el código de 6 dígitos que te llegó por correo.');
+      if ($('ol-nueva').value.length < 8) throw new Error('La nueva contraseña debe tener al menos 8 caracteres.');
+      if ($('ol-nueva').value !== $('ol-nueva2').value) throw new Error('Las contraseñas nuevas no coinciden.');
+      await llamar('claveRestablecer', { usuario: $('ol-usuario').value.trim().toLowerCase(), codigo: $('ol-codigo').value, nueva: $('ol-nueva').value });
+      cerrarModal('m-olvido');
+      $('in-usuario').value = $('ol-usuario').value.trim().toLowerCase();
+      $('in-clave').value = '';
+      $('msg-login').innerHTML = '<div class="mensaje info">✓ Listo, tu contraseña cambió. Ya puedes entrar con la nueva.</div>';
+      $('in-clave').focus();
+    } catch (err) {
+      $('msg-olvido').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
+    } finally { cargando(btn, false); olvidoPaso(OL.paso); }
+  });
+
   function entrar() {
     $('v-login').hidden = true;
     $('v-panel').hidden = false;
@@ -85,7 +135,7 @@
     A.ses = ses;
     const admin = ses.rol === 'admin';
     $('txt-nombre').textContent = ses.nombre;
-    $('txt-rol').textContent = admin ? 'Administración' : 'Panel de profesores';
+    $('txt-rol').textContent = admin ? (ses.usuario === 'admin' ? 'Administración' : 'Superusuario') : 'Panel de profesores';
     $('tab-profesores').hidden = !admin;
     $('tit-examenes').textContent = admin ? 'Exámenes (todos los profesores)' : 'Mis exámenes';
     $('pestanas').querySelector('[data-v="examenes"]').textContent = admin ? 'Exámenes' : 'Mis exámenes';
@@ -894,12 +944,14 @@
     try {
       const d = await api('adminUsuarios', {});
       A.usuarios = d.usuarios;
-      let html = '<thead><tr><th>Profesor</th><th>Usuario</th><th>Materia</th><th>Exámenes</th><th>Último acceso</th><th>Estado</th><th></th></tr></thead><tbody>';
+      let html = '<thead><tr><th>Profesor</th><th>Usuario</th><th>Materia</th><th>Exámenes</th><th>Último acceso</th><th>Estado</th><th></th></tr></thead><tbody>' +
+        '<tr><td><b>Administrador</b><div class="pequeno suave">Cuenta principal</div></td><td class="mono">admin</td><td></td><td></td><td></td><td><span class="estado EN_CURSO">SUPERUSUARIO</span></td><td></td></tr>';
       if (!d.usuarios.length) html += '<tr><td colspan="7" class="vacio">Aún no hay profesores. Usa «Nuevo profesor».</td></tr>';
       d.usuarios.forEach((u) => {
         html += '<tr><td><b>' + esc(u.nombre) + '</b><div class="pequeno suave">' + esc(u.correo || '') + '</div></td><td class="mono">' + esc(u.usuario) + '</td>' +
           '<td>' + esc(u.materia || '') + '</td><td>' + u.examenes + '</td><td class="pequeno">' + (u.ultimo_acceso ? fechaHora(u.ultimo_acceso) : '<span class="suave">Nunca</span>') + '</td>' +
-          '<td>' + (u.activo ? '<span class="estado COMPLETO">ACTIVO</span>' : '<span class="estado ANULADO">INACTIVO</span>') + '</td>' +
+          '<td>' + (u.activo ? '<span class="estado COMPLETO">ACTIVO</span>' : '<span class="estado ANULADO">INACTIVO</span>') +
+          (u.superusuario ? ' <span class="estado EN_CURSO" title="Ve y administra todo">SUPERUSUARIO</span>' : '') + '</td>' +
           '<td class="nowrap"><button class="btn secundario chico" data-prof="editar" data-u="' + esc(u.usuario) + '">Editar</button> ' +
           '<button class="btn secundario chico" data-prof="clave" data-u="' + esc(u.usuario) + '">Nueva contraseña</button></td></tr>';
       });
@@ -917,6 +969,7 @@
     $('prof-materia').value = u ? u.materia || '' : '';
     $('prof-correo').value = u ? u.correo || '' : '';
     $('prof-activo').checked = u ? u.activo : true;
+    $('prof-super').checked = !!(u && u.superusuario);
     $('prof-activo-caja').hidden = !u;
     $('msg-prof').innerHTML = '';
     $('m-prof').hidden = false;
@@ -936,7 +989,7 @@
     try {
       const r = await api('adminUsuarioGuardar', {
         esNuevo: !A.profEdit,
-        usuario: { usuario: $('prof-usuario').value, nombre: $('prof-nombre').value, materia: $('prof-materia').value, correo: $('prof-correo').value, activo: $('prof-activo').checked }
+        usuario: { usuario: $('prof-usuario').value, nombre: $('prof-nombre').value, materia: $('prof-materia').value, correo: $('prof-correo').value, activo: $('prof-activo').checked, superusuario: $('prof-super').checked }
       });
       cerrarModal('m-prof');
       delete $('prof-usuario').dataset.tocado;
@@ -967,16 +1020,34 @@
   });
 
   // ───────────── Cambiar contraseña ─────────────
-  $('btn-clave').addEventListener('click', () => { $('form-clave').reset(); $('msg-clave').innerHTML = ''; $('m-clave').hidden = false; });
+  // ───────────── Mi cuenta: correo de recuperación y contraseña ─────────────
+  $('btn-clave').addEventListener('click', async () => {
+    $('form-clave').reset(); $('msg-clave').innerHTML = '';
+    $('cl-correo').value = ''; $('cl-correo').placeholder = 'Cargando…'; A.miCorreo = null;
+    $('m-clave').hidden = false;
+    try {
+      A.miCorreo = (await api('miCorreo', {})).correo || '';
+      if (!$('cl-correo').value) $('cl-correo').value = A.miCorreo;
+      $('cl-correo').placeholder = 'ej. nombre@colegiolapaztijuana.edu.mx';
+      if (!A.miCorreo) $('msg-clave').innerHTML = '<div class="mensaje aviso">Aún no tienes correo de recuperación. Agrégalo para poder restablecer tu contraseña si la olvidas.</div>';
+    } catch (err) { $('cl-correo').placeholder = ''; }
+  });
   $('form-clave').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if ($('cl-nueva').value !== $('cl-nueva2').value) { $('msg-clave').innerHTML = '<div class="mensaje error">Las contraseñas nuevas no coinciden.</div>'; return; }
+    const correo = $('cl-correo').value.trim().toLowerCase();
+    const cambiaCorreo = A.miCorreo !== null && correo !== A.miCorreo;
+    const cambiaClave = !!$('cl-nueva').value;
+    const error = (t) => { $('msg-clave').innerHTML = '<div class="mensaje error">' + t + '</div>'; };
+    if (!cambiaCorreo && !cambiaClave) return error('No hay cambios que guardar.');
+    if (cambiaClave && $('cl-nueva').value !== $('cl-nueva2').value) return error('Las contraseñas nuevas no coinciden.');
+    if (!$('cl-actual').value) { $('cl-actual').focus(); return error('Escribe tu contraseña actual para confirmar.'); }
     const btn = $('btn-clave-ok');
     cargando(btn, true);
     try {
-      await api('cambiarClave', { actual: $('cl-actual').value, nueva: $('cl-nueva').value });
+      if (cambiaCorreo) { await api('miCorreo', { guardar: true, correo, actual: $('cl-actual').value }); A.miCorreo = correo; }
+      if (cambiaClave) await api('cambiarClave', { actual: $('cl-actual').value, nueva: $('cl-nueva').value });
       cerrarModal('m-clave');
-      avisar('Contraseña cambiada', 'ok');
+      avisar(cambiaClave && cambiaCorreo ? 'Correo y contraseña guardados' : cambiaClave ? 'Contraseña cambiada' : 'Correo guardado', 'ok');
     } catch (err) {
       $('msg-clave').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
     } finally { cargando(btn, false); }
