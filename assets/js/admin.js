@@ -413,8 +413,8 @@
   });
 
   // ───────────── Resultados ─────────────
-  $('sel-res-examen').addEventListener('change', (e) => { A.resExamen = e.target.value; A.resGrupo = ''; pintarResultados(); });
-  $('sel-res-grupo').addEventListener('change', (e) => { A.resGrupo = e.target.value; pintarResultados(); });
+  $('sel-res-examen').addEventListener('change', (e) => { A.resExamen = e.target.value; A.resGrupo = ''; A.resSel = new Set(); pintarResultados(); });
+  $('sel-res-grupo').addEventListener('change', (e) => { A.resGrupo = e.target.value; A.resSel = new Set(); pintarResultados(); });
   $('btn-analisis').addEventListener('click', () => window.Analisis.abrir(A.resExamen, A.resGrupo));
   $('btn-pdfs').addEventListener('click', () => window.Analisis.pdf(A.resExamen, null, $('btn-pdfs'), A.resGrupo));
   $('btn-evidencias').addEventListener('click', () => window.Analisis.evidencias(A.resExamen));
@@ -448,10 +448,20 @@
     $('cnt-revisar').hidden = !porRevisar;
     $('cnt-revisar').textContent = porRevisar;
     const conEscuela = res.some((r) => r.escuela);
-    let html = '<thead><tr><th>Alumno</th><th>Grupo</th>' + (conEscuela ? '<th>Escuela</th><th>Prom.</th>' : '') + '<th>Calificación</th><th>Puntos</th><th>Advert.</th><th>Envío</th><th>Estado</th><th></th></tr></thead><tbody>';
-    if (!res.length) html += '<tr><td colspan="10" class="vacio">Aún no hay exámenes enviados.</td></tr>';
+    // Selección para eliminar (solo con un examen elegido; se limpia lo que ya no está en la lista)
+    if (!A.resSel) A.resSel = new Set();
+    const visibles = new Set(res.map((r) => r.codigo));
+    A.resSel.forEach((c) => { if (!A.resExamen || !visibles.has(c)) A.resSel.delete(c); });
+    const marcar = !!A.resExamen && res.length > 0;
+    $('btn-res-eliminar').hidden = !marcar;
+    $('btn-res-eliminar').disabled = !A.resSel.size;
+    $('btn-res-eliminar').textContent = '🗑 Eliminar' + (A.resSel.size ? ' (' + A.resSel.size + ')' : '');
+    const todos = marcar && A.resSel.size === res.length;
+    let html = '<thead><tr>' + (marcar ? '<th class="col-sel"><input type="checkbox" id="res-sel-todos" title="Seleccionar todos los de la lista"' + (todos ? ' checked' : '') + '></th>' : '') + '<th>Alumno</th><th>Grupo</th>' + (conEscuela ? '<th>Escuela</th><th>Prom.</th>' : '') + '<th>Calificación</th><th>Puntos</th><th>Advert.</th><th>Envío</th><th>Estado</th><th></th></tr></thead><tbody>';
+    if (!res.length) html += '<tr><td colspan="11" class="vacio">Aún no hay exámenes enviados.</td></tr>';
     res.forEach((r) => {
-      html += '<tr><td><b>' + esc(r.nombre + ' ' + r.apellidos) + '</b><div class="pequeno suave mono">' + esc(r.codigo) + ' · ' + esc(r.examen) + '</div>' +
+      html += '<tr' + (A.resSel.has(r.codigo) ? ' class="sel"' : '') + '>' +
+        (marcar ? '<td class="col-sel"><input type="checkbox" data-sel="' + esc(r.codigo) + '"' + (A.resSel.has(r.codigo) ? ' checked' : '') + ' aria-label="Seleccionar"></td>' : '') + '<td><b>' + esc(r.nombre + ' ' + r.apellidos) + '</b><div class="pequeno suave mono">' + esc(r.codigo) + ' · ' + esc(r.examen) + '</div>' +
         (r.correo ? '<div class="pequeno suave" title="' + esc(r.correo) + '">' + (r.correo_enviado ? '✉️ Enviado ' + fechaHora(r.correo_enviado) : '✉️ ' + esc(r.correo)) + '</div>' : '') + '</td>' +
         '<td>' + esc(r.grupo || '—') + '</td>' + (conEscuela ? '<td>' + esc(r.escuela) + '</td><td>' + esc(r.promedio) + '</td>' : '') +
         '<td><span class="calif">' + r.calificacion.toFixed(1) + '</span></td>' +
@@ -462,7 +472,8 @@
         (Number(r.revision_ia) ? '<div class="pequeno suave" title="Preguntas abiertas calificadas por la IA">🤖 ' + r.revision_ia + ' por IA</div>' : '') + '</td>' +
         '<td class="nowrap"><button class="btn secundario chico" data-ver="' + esc(r.codigo) + '">Revisar</button> ' +
         '<button class="btn secundario chico" data-pdf="' + esc(r.codigo) + '" data-ex="' + esc(r.examen_id) + '" title="Descargar su examen evaluado en PDF">PDF</button>' +
-        (r.correo ? ' <button class="btn secundario chico" data-correo="' + esc(r.codigo) + '" title="' + (r.correo_enviado ? 'Volver a enviar' : 'Enviar') + ' su examen calificado a ' + esc(r.correo) + '">✉️</button>' : '') + '</td></tr>';
+        (r.correo ? ' <button class="btn secundario chico" data-correo="' + esc(r.codigo) + '" title="' + (r.correo_enviado ? 'Volver a enviar' : 'Enviar') + ' su examen calificado a ' + esc(r.correo) + '">✉️</button>' : '') +
+        ' <button class="btn secundario chico" data-borrar="' + esc(r.codigo) + '" data-ex="' + esc(r.examen_id) + '" title="Eliminar este resultado">🗑</button></td></tr>';
     });
     $('tabla-resultados').innerHTML = html + '</tbody>';
   }
@@ -474,7 +485,51 @@
     if (p) window.Analisis.pdf(p.dataset.ex, [p.dataset.pdf], p);
     const c = e.target.closest('[data-correo]');
     if (c) abrirCorreo(c.dataset.correo);
+    const d = e.target.closest('[data-borrar]');
+    if (d) { const r = A.datos.resultados.find((x) => x.codigo === d.dataset.borrar && x.examen_id === d.dataset.ex); if (r) eliminarResultados([r]); }
   });
+  $('tabla-resultados').addEventListener('change', (e) => {
+    if (e.target.id === 'res-sel-todos') {
+      const cajas = $('tabla-resultados').querySelectorAll('[data-sel]');
+      cajas.forEach((k) => { if (e.target.checked) A.resSel.add(k.dataset.sel); else A.resSel.delete(k.dataset.sel); });
+      pintarResultados(); return;
+    }
+    const k = e.target.closest('[data-sel]');
+    if (!k) return;
+    if (k.checked) A.resSel.add(k.dataset.sel); else A.resSel.delete(k.dataset.sel);
+    pintarResultados();
+  });
+  $('btn-res-eliminar').addEventListener('click', () => {
+    const lista = A.datos.resultados.filter((r) => r.examen_id === A.resExamen && A.resSel.has(r.codigo));
+    if (lista.length) eliminarResultados(lista);
+  });
+
+  // Elimina uno o varios resultados de UN examen: calificación, respuestas, incidencias y código. Sin deshacer.
+  function eliminarResultados(lista) {
+    const ex = lista[0].examen_id;
+    const titulo = lista[0].examen;
+    const varios = lista.length > 1;
+    confirmar(varios ? 'Eliminar ' + lista.length + ' resultados' : 'Eliminar resultado', '', 'peligro', async () => {
+      const r = await api('resultadosEliminar', { examen_id: ex, codigos: lista.map((x) => x.codigo), confirmacion: varios ? $('conf-escribe').value : '' }, { espera: 120000 });
+      lista.forEach((x) => A.resSel && A.resSel.delete(x.codigo));
+      avisar(r.eliminados === 1 ? 'Resultado eliminado' : r.eliminados + ' resultados eliminados', 'ok', 5000);
+      refrescar();
+    });
+    const nombres = lista.slice(0, 8).map((x) => '<li>' + esc(x.nombre + ' ' + x.apellidos) + ' <span class="suave">(' + esc(x.grupo || 'sin grupo') + ' · ' + x.calificacion.toFixed(1) + ')</span></li>').join('') +
+      (lista.length > 8 ? '<li class="suave">… y ' + (lista.length - 8) + ' más</li>' : '');
+    $('conf-texto').innerHTML = 'Del examen <b>«' + esc(titulo) + '»</b> se borrará' + (varios ? 'n' : '') + ':<ul style="margin:8px 0 8px 18px">' + nombres + '</ul>' +
+      'Con su <b>calificación, sus respuestas, sus incidencias y su código</b>. <b>No se puede deshacer.</b>' +
+      '<br><br>Si necesitas conservar algo, antes descarga el CSV o sus PDF.';
+    const okBtn = $('conf-ok');
+    okBtn.textContent = varios ? 'Eliminar ' + lista.length : 'Eliminar';
+    if (varios) {
+      $('conf-extra').innerHTML = '<label class="pequeno" for="conf-escribe">Para confirmar, escribe <b>ELIMINAR</b>:</label>' +
+        '<input class="entrada" id="conf-escribe" autocomplete="off" spellcheck="false" style="margin-top:6px">';
+      okBtn.disabled = true;
+      $('conf-escribe').addEventListener('input', (ev) => { okBtn.disabled = ev.target.value.trim().toUpperCase() !== 'ELIMINAR'; });
+      setTimeout(() => $('conf-escribe').focus(), 50);
+    }
+  }
 
   // ───────────── Enviar exámenes calificados por correo ─────────────
   // Cada alumno recibe solo su PDF. El PDF se arma aquí (igual que «PDF de cada alumno») y lo manda el servidor.
