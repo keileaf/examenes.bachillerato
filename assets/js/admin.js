@@ -391,10 +391,8 @@
       if (!$('gen-etiqueta').value.trim()) throw new Error('Escribe el grupo, ej. 3°B.');
       const r = await api('adminGenerarCodigos', { examen_id: $('gen-examen').value, cantidad: Number($('gen-cantidad').value), grupo: $('gen-etiqueta').value });
       cerrarModal('m-generar');
-      A.ultimos = { codigos: r.codigos, examen: r.examen, etiqueta: r.grupo };
-      $('cod-examen').textContent = r.examen + ' · ' + r.codigos.length + ' código' + (r.codigos.length === 1 ? '' : 's');
-      $('cod-lista').innerHTML = r.codigos.map((c) => '<div>' + esc(c) + '</div>').join('');
-      $('m-codigos').hidden = false;
+      A.ultimos = { codigos: r.codigos, examen: r.examen, etiqueta: r.grupo, examen_id: $('gen-examen').value };
+      abrirHojaCodigos('nuevos');
       refrescar();
     } catch (err) {
       $('msg-generar').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
@@ -404,12 +402,84 @@
     const txt = A.ultimos.codigos.join('\n');
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => avisar('Códigos copiados', 'ok')).catch(() => avisar('No se pudo copiar; selecciónalos a mano.', 'peligro'));
   });
-  $('btn-imprimir').addEventListener('click', () => {
-    const url = new URL('index.html', location.href).href;
-    $('zona-impresion').innerHTML = A.ultimos.codigos.map((c) => '<div class="ficha"><div class="peq">Colegio La Paz · ' + esc(A.ultimos.examen) + ' · Grupo ' + esc(A.ultimos.etiqueta) + '</div>' +
-      '<div class="peq">Nombre: ______________________________________________</div><div class="cod">' + esc(c) + '</div>' +
-      '<div class="peq">Entra a <b>' + esc(url) + '</b> y escribe este código. Es personal y sirve una sola vez.</div></div>').join('');
-    window.print();
+  // ───────────── Hoja de códigos para imprimir (PDF con líneas de corte) ─────────────
+  // modo 'nuevos': los que se acaban de generar. modo 'disponibles': los que aún no se usan del examen elegido.
+  function abrirHojaCodigos(modo) {
+    $('msg-cod').innerHTML = '';
+    try { $('cod-correo').value = localStorage.getItem('examenSeguro.correoImprimir') || ''; } catch (e) { /* */ }
+    if (modo === 'disponibles') {
+      const ex = examenPorId(A.examenSel);
+      if (!ex) return;
+      const libres = A.datos.codigos.filter((c) => c.examen_id === ex.examen_id && c.estado === 'DISPONIBLE');
+      if (!libres.length) { avisar('Este examen no tiene códigos sin usar. Usa «+ Generar códigos».', '', 5000); return; }
+      const grupos = Array.from(new Set(libres.map((c) => c.grupo || ''))).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+      $('cod-grupo').innerHTML = grupos.map((g) => '<option value="' + esc(g) + '">' + (g ? 'Grupo ' + esc(g) : 'Sin grupo') + ' (' + libres.filter((c) => (c.grupo || '') === g).length + ')</option>').join('') +
+        (grupos.length > 1 ? '<option value="*">Todos los grupos (' + libres.length + ')</option>' : '');
+      $('cod-grupo-caja').hidden = false;
+      $('cod-titulo').textContent = 'Códigos sin usar';
+      const pintar = () => {
+        const g = $('cod-grupo').value;
+        const sel = libres.filter((c) => g === '*' || (c.grupo || '') === g);
+        A.ultimos = { codigos: sel.map((c) => c.codigo), examen: ex.titulo, etiqueta: g === '*' ? '' : g, examen_id: ex.examen_id };
+        $('cod-examen').textContent = ex.titulo + ' · ' + sel.length + ' código' + (sel.length === 1 ? '' : 's') + ' sin usar';
+        $('cod-lista').innerHTML = sel.map((c) => '<div>' + esc(c.codigo) + '</div>').join('');
+      };
+      $('cod-grupo').onchange = pintar;
+      pintar();
+    } else {
+      $('cod-grupo-caja').hidden = true;
+      $('cod-titulo').textContent = 'Códigos listos';
+      $('cod-examen').textContent = A.ultimos.examen + ' · Grupo ' + A.ultimos.etiqueta + ' · ' + A.ultimos.codigos.length + ' código' + (A.ultimos.codigos.length === 1 ? '' : 's');
+      $('cod-lista').innerHTML = A.ultimos.codigos.map((c) => '<div>' + esc(c) + '</div>').join('');
+    }
+    $('m-codigos').hidden = false;
+  }
+  $('btn-hoja-codigos').addEventListener('click', () => abrirHojaCodigos('disponibles'));
+  async function pdfHojaCodigos() {
+    const ex = examenPorId(A.ultimos.examen_id) || {};
+    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const fm = String(ex.fecha_aplicacion || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const fecha = fm ? Number(fm[3]) + ' de ' + MESES[Number(fm[2]) - 1] + ' de ' + fm[1] : '';
+    const info = {
+      titulo: ex.titulo || A.ultimos.examen, materia: ex.materia || '', tipo: TIPOS_EX[ex.tipo_examen] && ex.tipo_examen !== 'OTRO' ? TIPOS_EX[ex.tipo_examen] : '',
+      grupo: A.ultimos.etiqueta || '', docente: ex.docente || ex.propietario_nombre || '', fecha, duracion: ex.duracion_min || '',
+      url: new URL('./', location.href).href
+    };
+    const bytes = await window.GenPDF.hojaCodigos(info, A.ultimos.codigos);
+    const nombre = ('Codigos - ' + info.titulo + (info.grupo ? ' - Grupo ' + info.grupo : '')).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120) + '.pdf';
+    return { bytes, nombre, info };
+  }
+  $('btn-imprimir').addEventListener('click', async () => {
+    const btn = $('btn-imprimir');
+    const ventana = window.open('', '_blank');   // se abre ya (si no, el navegador la bloquea)
+    cargando(btn, true, 'Preparando…');
+    try {
+      const { bytes, nombre } = await pdfHojaCodigos();
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      if (ventana) ventana.location.href = url;
+      else { const a = document.createElement('a'); a.href = url; a.download = nombre; a.click(); }
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+    } catch (err) {
+      if (ventana) ventana.close();
+      $('msg-cod').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
+    } finally { cargando(btn, false); }
+  });
+  $('btn-cod-enviar').addEventListener('click', async () => {
+    const para = $('cod-correo').value.trim().toLowerCase();
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(para)) { $('msg-cod').innerHTML = '<div class="mensaje error">Escribe un correo válido.</div>'; $('cod-correo').focus(); return; }
+    const btn = $('btn-cod-enviar');
+    cargando(btn, true, 'Enviando…');
+    $('msg-cod').innerHTML = '';
+    try {
+      const { bytes, nombre } = await pdfHojaCodigos();
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      await api('codigosEnviar', { examen_id: A.ultimos.examen_id, grupo: A.ultimos.etiqueta, cantidad: A.ultimos.codigos.length, para, pdf: btoa(s), nombre_archivo: nombre }, { espera: 90000 });
+      try { localStorage.setItem('examenSeguro.correoImprimir', para); } catch (e) { /* */ }
+      $('msg-cod').innerHTML = '<div class="mensaje info">✓ Hoja enviada a <b>' + esc(para) + '</b>.</div>';
+    } catch (err) {
+      $('msg-cod').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
+    } finally { cargando(btn, false); }
   });
 
   // ───────────── Resultados ─────────────

@@ -336,5 +336,66 @@
     await w.close();
   }
 
-  window.GenPDF = { examenEvaluado, descargar, elegirCarpeta, guardarEn, nombreArchivo, TIPOS_EXAMEN };
+  /**
+   * Hoja de códigos para imprimir y recortar: 21 fichas por hoja carta (3 × 7; 40 códigos caben en 2 hojas) separadas por líneas punteadas.
+   * Cada hoja lleva arriba los datos del examen y del docente; cada ficha, lo que el alumno necesita para entrar.
+   * info = { titulo, materia, tipo, grupo, docente, fecha, duracion, url }
+   */
+  async function hojaCodigos(info, codigos) {
+    const PDFLib = await cargarPdfLib();
+    const { PDFDocument, StandardFonts, rgb } = PDFLib;
+    const doc = await PDFDocument.create();
+    doc.setTitle('Códigos · ' + info.titulo + (info.grupo ? ' · Grupo ' + info.grupo : ''));
+    doc.setAuthor('Colegio La Paz');
+    const reg = await doc.embedFont(StandardFonts.Helvetica);
+    const neg = await doc.embedFont(StandardFonts.HelveticaBold);
+    const mono = await doc.embedFont(StandardFonts.CourierBold);
+    let logo = null;
+    try { logo = await doc.embedPng(await (await fetch('assets/img/logo.png')).arrayBuffer()); } catch (e) { logo = null; }
+    // Solo caracteres que las fuentes del PDF pueden escribir
+    const EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+    const limpio = (t) => String(t == null ? '' : t).replace(/[‐-―]/g, '-').replace(/[^\n\x20-\xFF]/g, (c) => (EXTRA.indexOf(c) >= 0 ? c : ''));
+    const ajustar = (t, f, tam, ancho) => { t = limpio(t); if (f.widthOfTextAtSize(t, tam) <= ancho) return t; while (t.length > 1 && f.widthOfTextAtSize(t + '…', tam) > ancho) t = t.slice(0, -1); return t + '…'; };
+    const marino = rgb(0.12, 0.16, 0.27), gris = rgb(0.38, 0.4, 0.45), rojo = rgb(0.75, 0.1, 0.16), corte = rgb(0.55, 0.55, 0.55);
+    const W = 612, Hh = 792, M = 30, CAB = 118, COLS = 3, FILAS = 7;
+    const anchoF = (W - 2 * M) / COLS, altoF = (Hh - 2 * M - CAB) / FILAS;
+    const porHoja = COLS * FILAS, hojas = Math.max(1, Math.ceil(codigos.length / porHoja));
+    const linea = (pg, x1, y1, x2, y2) => pg.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 0.8, color: corte, dashArray: [5, 4] });
+    const datos = [['Examen', info.titulo], ['Materia', info.materia], ['Periodo', info.tipo], ['Grupo', info.grupo],
+      ['Docente', info.docente], ['Aplicación', info.fecha], ['Duración', info.duracion ? info.duracion + ' min' : ''], ['Códigos', String(codigos.length)]].filter((d) => d[1]);
+    for (let h = 0; h < hojas; h++) {
+      const pg = doc.addPage([W, Hh]);
+      // Cabecera
+      let x = M;
+      if (logo) { const e = 40 / logo.height; pg.drawImage(logo, { x: M, y: Hh - M - 40, width: logo.width * e, height: 40 }); x = M + logo.width * e + 12; }
+      pg.drawText('COLEGIO LA PAZ · BACHILLERATO', { x, y: Hh - M - 14, size: 12, font: neg, color: marino });
+      pg.drawText('Códigos de acceso al examen en línea', { x, y: Hh - M - 30, size: 10, font: reg, color: gris });
+      pg.drawText('Hoja ' + (h + 1) + ' de ' + hojas, { x: W - M - reg.widthOfTextAtSize('Hoja ' + (h + 1) + ' de ' + hojas, 9), y: Hh - M - 14, size: 9, font: reg, color: gris });
+      const col = (W - 2 * M) / 2;
+      datos.forEach((d, i) => {
+        const cx = M + (i % 2) * col, cy = Hh - M - 58 - Math.floor(i / 2) * 13;
+        pg.drawText(d[0] + ':', { x: cx, y: cy, size: 9, font: neg, color: marino });
+        pg.drawText(ajustar(d[1], reg, 9, col - 70), { x: cx + 62, y: cy, size: 9, font: reg, color: rgb(0.1, 0.1, 0.1) });
+      });
+      const top = Hh - M - CAB;
+      pg.drawText(limpio('Recorta por las líneas punteadas y entrega una ficha a cada alumno.'), { x: M, y: top + 6, size: 8, font: reg, color: gris });
+      // Líneas de corte
+      linea(pg, M, top, W - M, top);
+      for (let f = 1; f <= FILAS; f++) linea(pg, M, top - f * altoF, W - M, top - f * altoF);
+      for (let k = 0; k <= COLS; k++) linea(pg, M + k * anchoF, top, M + k * anchoF, top - FILAS * altoF);
+      // Fichas
+      codigos.slice(h * porHoja, (h + 1) * porHoja).forEach((c, i) => {
+        const fx = M + (i % COLS) * anchoF + 9, fy = top - Math.floor(i / COLS) * altoF, an = anchoF - 18;
+        pg.drawText(ajustar(info.titulo, neg, 8.5, an), { x: fx, y: fy - 14, size: 8.5, font: neg, color: marino });
+        pg.drawText(ajustar([info.materia, info.grupo ? 'Grupo ' + info.grupo : '', info.docente ? 'Prof. ' + info.docente : ''].filter(Boolean).join(' · '), reg, 6.8, an), { x: fx, y: fy - 24, size: 6.8, font: reg, color: gris });
+        const tam = 24, cw = mono.widthOfTextAtSize(c, tam);
+        pg.drawText(c, { x: fx + (an - cw) / 2, y: fy - 52, size: tam, font: mono, color: rojo });
+        pg.drawText(ajustar('Entra a: ' + info.url, reg, 6.5, an), { x: fx, y: fy - 66, size: 6.5, font: reg, color: rgb(0.15, 0.15, 0.15) });
+        pg.drawText(ajustar('Escribe este código. Es personal y sirve una sola vez.', reg, 6.5, an), { x: fx, y: fy - 75, size: 6.5, font: reg, color: gris });
+      });
+    }
+    return await doc.save();
+  }
+
+  window.GenPDF = { examenEvaluado, descargar, elegirCarpeta, guardarEn, nombreArchivo, TIPOS_EXAMEN, hojaCodigos };
 })();
