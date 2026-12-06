@@ -712,3 +712,9 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid #b9c2d0; border
 .tabla .col-sel { width: 34px; text-align: center; padding-left: 10px; padding-right: 4px; }
 .tabla .col-sel input { width: 17px; height: 17px; cursor: pointer; accent-color: var(--marino-2, #1f2a44); }
 .tabla tr.sel td { background: #fff6e5; }
+
+/* Botón rojo para eliminar (tacha) */
+.btn.btn-borrar { background: #fff; color: #c62828; border: 1px solid #e8a5a5; font-weight: 800; min-width: 34px; font-size: 1.05em; }
+.btn.chico.btn-borrar { font-size: 1.2em; line-height: 1; padding-left: 10px; padding-right: 10px; }
+.btn.btn-borrar:hover:not(:disabled) { background: #c62828; color: #fff; border-color: #c62828; }
+.btn.btn-borrar:disabled { color: #d9a3a3; border-color: #eed3d3; background: #fff; }
