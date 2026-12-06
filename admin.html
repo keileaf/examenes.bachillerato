@@ -83,6 +83,7 @@
           <div class="herr">
             <select class="entrada" id="sel-examen" style="width:auto"></select>
             <label class="pequeno" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="chk-anulados"> Ver anulados</label>
+            <button class="btn secundario" id="btn-hoja-codigos" title="Imprime o envía por correo los códigos que aún no se usan">🖨 Imprimir códigos</button>
             <button class="btn" id="btn-generar">+ Generar códigos</button>
           </div>
         </div>
@@ -174,13 +175,22 @@
   <!-- Modal: códigos generados -->
   <div class="modal-fondo" id="m-codigos" hidden>
     <div class="modal">
-      <h2>Códigos listos</h2>
+      <h2 id="cod-titulo">Códigos listos</h2>
       <p class="suave" id="cod-examen"></p>
+      <div class="campo" id="cod-grupo-caja" hidden><label for="cod-grupo">Grupo</label><select class="entrada" id="cod-grupo"></select></div>
       <div class="lista-codigos" id="cod-lista"></div>
-      <div class="acciones">
+      <div class="acciones" style="justify-content:flex-start;margin-top:12px">
         <button class="btn secundario" id="btn-copiar">Copiar</button>
-        <button class="btn secundario" id="btn-imprimir">Imprimir fichas</button>
-        <button class="btn" data-cerrar>Listo</button>
+        <button class="btn" id="btn-imprimir">🖨 Imprimir hoja (PDF)</button>
+      </div>
+      <div class="campo" style="margin-top:16px">
+        <label for="cod-correo">¿Quieres que alguien más los imprima? Envíale la hoja por correo</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="entrada" id="cod-correo" type="email" maxlength="120" placeholder="ej. secretaria@colegiolapaztijuana.edu.mx" style="flex:1;min-width:220px"><button class="btn secundario" id="btn-cod-enviar">📧 Enviar</button></div>
+        <span class="ayuda">Se envía la misma hoja en PDF, lista para imprimir y recortar.</span>
+      </div>
+      <div id="msg-cod"></div>
+      <div class="acciones">
+        <button class="btn secundario" data-cerrar>Cerrar</button>
       </div>
     </div>
   </div>
