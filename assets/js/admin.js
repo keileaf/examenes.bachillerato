@@ -455,7 +455,7 @@
     const marcar = !!A.resExamen && res.length > 0;
     $('btn-res-eliminar').hidden = !marcar;
     $('btn-res-eliminar').disabled = !A.resSel.size;
-    $('btn-res-eliminar').textContent = '🗑 Eliminar' + (A.resSel.size ? ' (' + A.resSel.size + ')' : '');
+    $('btn-res-eliminar').textContent = '✕ Eliminar' + (A.resSel.size ? ' (' + A.resSel.size + ')' : '');
     const todos = marcar && A.resSel.size === res.length;
     let html = '<thead><tr>' + (marcar ? '<th class="col-sel"><input type="checkbox" id="res-sel-todos" title="Seleccionar todos los de la lista"' + (todos ? ' checked' : '') + '></th>' : '') + '<th>Alumno</th><th>Grupo</th>' + (conEscuela ? '<th>Escuela</th><th>Prom.</th>' : '') + '<th>Calificación</th><th>Puntos</th><th>Advert.</th><th>Envío</th><th>Estado</th><th></th></tr></thead><tbody>';
     if (!res.length) html += '<tr><td colspan="11" class="vacio">Aún no hay exámenes enviados.</td></tr>';
@@ -473,7 +473,7 @@
         '<td class="nowrap"><button class="btn secundario chico" data-ver="' + esc(r.codigo) + '">Revisar</button> ' +
         '<button class="btn secundario chico" data-pdf="' + esc(r.codigo) + '" data-ex="' + esc(r.examen_id) + '" title="Descargar su examen evaluado en PDF">PDF</button>' +
         (r.correo ? ' <button class="btn secundario chico" data-correo="' + esc(r.codigo) + '" title="' + (r.correo_enviado ? 'Volver a enviar' : 'Enviar') + ' su examen calificado a ' + esc(r.correo) + '">✉️</button>' : '') +
-        ' <button class="btn secundario chico" data-borrar="' + esc(r.codigo) + '" data-ex="' + esc(r.examen_id) + '" title="Eliminar este resultado">🗑</button></td></tr>';
+        ' <button class="btn chico btn-borrar" data-borrar="' + esc(r.codigo) + '" data-ex="' + esc(r.examen_id) + '" title="Eliminar este resultado" aria-label="Eliminar">✕</button></td></tr>';
     });
     $('tabla-resultados').innerHTML = html + '</tbody>';
   }
