@@ -352,6 +352,26 @@
     </div>
   </div>
 
+  <!-- Modal: examen para revisión -->
+  <div class="modal-fondo" id="m-revision" hidden>
+    <div class="modal">
+      <h2>Examen para revisión</h2>
+      <p class="suave" id="rv-examen"></p>
+      <p class="pequeno suave">Un PDF con todas las preguntas y sus <b>respuestas correctas marcadas</b>, para que la coordinación revise el contenido. No es para los alumnos.</p>
+      <div class="acciones" style="justify-content:flex-start;margin-top:8px"><button class="btn" id="btn-rv-descargar">⬇ Descargar PDF</button></div>
+      <div class="campo" style="margin-top:16px">
+        <label for="rv-correo">Enviar por correo a</label>
+        <input class="entrada" id="rv-correo" type="email" maxlength="120" placeholder="ej. coordinacion@colegiolapaztijuana.edu.mx">
+      </div>
+      <div class="campo"><label for="rv-mensaje">Mensaje <span class="suave">(opcional)</span></label><textarea class="entrada" id="rv-mensaje" rows="2" maxlength="1000" placeholder="ej. Le comparto el examen del 2º parcial para su revisión."></textarea></div>
+      <div id="msg-rv"></div>
+      <div class="acciones">
+        <button class="btn secundario" data-cerrar>Cerrar</button>
+        <button class="btn" id="btn-rv-enviar">📧 Enviar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: carpeta -->
   <div class="modal-fondo" id="m-carpeta" hidden>
     <form class="modal" id="form-carpeta">
