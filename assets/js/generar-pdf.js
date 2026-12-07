@@ -308,6 +308,70 @@
     return doc.save();
   }
 
+  /** PDF del examen para revisión (coordinación): contenido completo con las respuestas correctas marcadas. */
+  async function examenRevision(d) {
+    const rec = await prepararRecursos();
+    await precargarImagenes(d, d, rec);
+    const PDFLib = await cargarPdfLib();
+    const dx = d.examen.datos || {};
+    const tipo = TIPOS_EXAMEN[d.examen.tipo_examen] || '';
+    const totalPts = d.items.reduce((s, it) => s + Number(it.puntos_max || 0), 0);
+    const valor = dx.valor_porcentaje !== '' && dx.valor_porcentaje != null ? Number(dx.valor_porcentaje) : null;
+    const ficha = [
+      ['Docente', dx.docente || d.profesor], ['Materia', dx.materia || d.examen.materia], ['Periodo', dx.periodo || tipo],
+      ['Semestre', dx.semestre], ['Fecha de aplicación', fechaCorta(dx.fecha_aplicacion)], ['Duración', dx.duracion_min ? dx.duracion_min + ' min' : ''],
+      ['Valor del examen', valor != null ? valor + '%' : ''], ['Reactivos', d.items.length + ' · ' + fmt(totalPts) + ' puntos']
+    ].filter((f) => f[1]);
+    const bloques = ['<div class="rp-cab">' + (rec.logo ? '<img src="' + rec.logo + '" alt="">' : '') +
+      '<div><div class="rp-esc">Colegio La Paz · Bachillerato</div><h1>' + esc(d.examen.titulo) + '</h1>' +
+      '<div class="rp-sub">' + esc([dx.periodo || tipo, dx.semestre ? 'Semestre ' + dx.semestre : '', dx.materia || d.examen.materia].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div class="rp-etiqueta">Para revisión</div></div>' +
+      '<dl class="rp-ficha">' + ficha.map((f) => '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') + '</dl>' +
+      '<div class="rp-leyenda">Versión para revisar el contenido: las respuestas correctas aparecen en verde. No se entrega a los alumnos.</div>'];
+    let grupoAnt = null, n = 0;
+    for (const it of d.items) {
+      n++;
+      const clave = it.seccion + '¦' + it.grupo;
+      let h = '';
+      if (clave !== grupoAnt) { grupoAnt = clave; h += '<div class="rp-grupo">' + esc([it.seccion, it.grupo].filter(Boolean).join(' — ')) + '</div>'; }
+      h += '<div class="rp-q"><div class="rp-q-cab"><span class="rp-n">' + n + '</span><div class="rp-enun">' +
+        (verInciso(it.inciso) ? '<b>' + esc(verInciso(it.inciso)) + '</b> ' : '') + (it.enunciado ? formato(it.enunciado) : ({ relacionar: 'Relaciona las columnas.', crucigrama: 'Resuelve el crucigrama.' }[it.tipo] || '')) +
+        '</div><div class="rp-pts">' + fmt(it.puntos_max) + (Number(it.puntos_max) === 1 ? ' pt' : ' pts') + '</div></div>';
+      if (it.imagen_url) {
+        const src = await imagenIncrustada(rec, it.imagen_url);
+        h += src ? '<img class="rp-img" src="' + src + '" alt="">' : '<div class="rp-falta-img">(Esta pregunta tiene una figura; consúltala en el examen en línea.)</div>';
+      }
+      if (it.tipo === 'opcion' && it.opciones && it.opciones.length) {
+        h += '<ul class="rp-ops">' + it.opciones.map((o, i) => {
+          const l = String.fromCharCode(65 + i), ok = l === it.letra_correcta;
+          return '<li class="' + (ok ? 'correcta' : '') + '"><span class="rp-letra">' + l.toLowerCase() + '</span><span>' + formato(o) + '</span>' + (ok ? '<span class="rp-tag ok">Correcta</span>' : '') + '</li>';
+        }).join('') + '</ul>';
+      } else if (it.detalle && it.detalle.length) {
+        h += '<table class="rp-det"><tbody>' + it.detalle.map((x) => '<tr class="ok"><td class="rp-det-et">' + esc(x.etiqueta) + '</td><td><span class="ok">' + esc(x.esperado || '') + '</span></td></tr>').join('') + '</tbody></table>';
+      } else if (it.tipo === 'codigo' || it.tipo === 'pseint') {
+        h += it.respuesta_correcta ? '<div class="rp-resp"><span><b>Solución de referencia:</b></span></div><div class="rp-codigo">' + bloqueCodigo(it.respuesta_correcta, it.lenguaje) + '</div>'
+          : '<div class="rp-abierta"><span class="rp-suave">Sin solución de referencia (lo califica el docente).</span></div>';
+      } else if (it.tipo === 'abierta') {
+        h += '<div class="rp-abierta"><b>Guía para calificar:</b> ' + (it.respuesta_correcta ? esc(it.respuesta_correcta) : '<span class="rp-suave">(sin guía)</span>') + '</div>';
+      } else {
+        h += '<div class="rp-resp"><span><b>Respuesta correcta:</b><span class="ok">' + respuestaBonita(it.tipo, it.respuesta_correcta) + '</span></span></div>';
+      }
+      bloques.push(h + '</div>');
+    }
+    const paginas = await paginar(bloques);
+    const doc = await PDFLib.PDFDocument.create();
+    doc.setTitle('Examen para revisión · ' + d.examen.titulo);
+    doc.setAuthor('Colegio La Paz');
+    const pieIzq = [d.examen.titulo, 'Para revisión · no se entrega a los alumnos'].join(' · ');
+    for (let i = 0; i < paginas.length; i++) {
+      const pie = '<div class="rp-pie"><span>' + esc(pieIzq) + '</span><span>Página ' + (i + 1) + ' de ' + paginas.length + '</span></div>';
+      const jpg = await doc.embedJpg(await paginaAJpeg(rec, paginas[i].join('') + pie));
+      const p = doc.addPage([612, 792]);
+      p.drawImage(jpg, { x: 0, y: 0, width: 612, height: 792 });
+    }
+    return doc.save();
+  }
+
   // ───────────── Guardar ─────────────
   const nombreArchivo = (t) => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
 
@@ -397,5 +461,5 @@
     return await doc.save();
   }
 
-  window.GenPDF = { examenEvaluado, descargar, elegirCarpeta, guardarEn, nombreArchivo, TIPOS_EXAMEN, hojaCodigos };
+  window.GenPDF = { examenEvaluado, examenRevision, descargar, elegirCarpeta, guardarEn, nombreArchivo, TIPOS_EXAMEN, hojaCodigos };
 })();

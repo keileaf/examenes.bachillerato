@@ -902,6 +902,7 @@
         '<div class="menu-acc"><button class="btn secundario chico" data-menu-ex>⋯</button><div class="lista" hidden>' +
         (enviados ? '<button data-acc-ex="analisis" data-id="' + id + '">📊 Análisis</button><button data-acc-ex="evidencias" data-id="' + id + '">📁 Evidencias</button>' : '') +
         '<button data-acc-ex="prev" data-id="' + id + '">Vista previa con respuestas</button>' +
+        '<button data-acc-ex="revision" data-id="' + id + '">📄 PDF para revisión (coordinación)…</button>' +
         '<button data-acc-ex="mover" data-id="' + id + '">Mover a carpeta…</button>' +
         '<button data-acc-ex="duplicar" data-id="' + id + '">Duplicar</button>' +
         (x.archivado ? '' : '<button data-acc-ex="activo" data-id="' + id + '">' + (x.activo ? 'Desactivar' : 'Activar') + '</button>') +
@@ -988,6 +989,7 @@
       case 'importar': window.Editor.importar(); break;
       case 'editar': window.Editor.abrir(id); break;
       case 'prev': vistaPrevia(id); break;
+      case 'revision': abrirRevision(id); break;
       case 'probar': window.Panel.probarComoAlumno(id); break;
       case 'analisis': window.Analisis.abrir(id); break;
       case 'evidencias': window.Analisis.evidencias(id); break;
@@ -1175,6 +1177,48 @@
       avisar(cambiaClave && cambiaCorreo ? 'Correo y contraseña guardados' : cambiaClave ? 'Contraseña cambiada' : 'Correo guardado', 'ok');
     } catch (err) {
       $('msg-clave').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
+    } finally { cargando(btn, false); }
+  });
+
+  // ───────────── Examen para revisión: PDF con respuestas para la coordinación ─────────────
+  const RV = { id: '', pdf: null };
+  function abrirRevision(id) {
+    RV.id = id; RV.pdf = null;
+    $('rv-examen').textContent = examenPorId(id).titulo || '';
+    $('msg-rv').innerHTML = '';
+    try { $('rv-correo').value = localStorage.getItem('examenSeguro.correoRevision') || ''; } catch (e) { /* */ }
+    $('m-revision').hidden = false;
+  }
+  async function pdfRevision() {
+    if (RV.pdf && RV.pdf.id === RV.id) return RV.pdf;
+    const d = await api('examenRevision', { examen_id: RV.id }, { espera: 90000 });
+    const bytes = await window.GenPDF.examenRevision(d);
+    RV.pdf = { id: RV.id, bytes, nombre: 'Examen para revision - ' + d.examen.titulo };
+    return RV.pdf;
+  }
+  $('btn-rv-descargar').addEventListener('click', async () => {
+    const btn = $('btn-rv-descargar');
+    cargando(btn, true, 'Preparando…');
+    $('msg-rv').innerHTML = '';
+    try { const r = await pdfRevision(); window.GenPDF.descargar(r.bytes, r.nombre); }
+    catch (err) { $('msg-rv').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>'; }
+    finally { cargando(btn, false); }
+  });
+  $('btn-rv-enviar').addEventListener('click', async () => {
+    const para = $('rv-correo').value.trim().toLowerCase();
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(para)) { $('msg-rv').innerHTML = '<div class="mensaje error">Escribe un correo válido.</div>'; $('rv-correo').focus(); return; }
+    const btn = $('btn-rv-enviar');
+    cargando(btn, true, 'Enviando…');
+    $('msg-rv').innerHTML = '';
+    try {
+      const r = await pdfRevision();
+      let s = '';
+      for (let i = 0; i < r.bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, r.bytes.subarray(i, i + 0x8000));
+      await api('examenRevisionEnviar', { examen_id: RV.id, para, pdf: btoa(s), nombre_archivo: r.nombre, mensaje: $('rv-mensaje').value }, { espera: 90000 });
+      try { localStorage.setItem('examenSeguro.correoRevision', para); } catch (e) { /* */ }
+      $('msg-rv').innerHTML = '<div class="mensaje info">✓ Enviado a <b>' + esc(para) + '</b>.</div>';
+    } catch (err) {
+      $('msg-rv').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
     } finally { cargando(btn, false); }
   });
 
