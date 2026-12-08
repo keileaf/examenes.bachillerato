@@ -584,7 +584,9 @@
     const pendientesEx = A.resExamen && delExamen.some((r) => r.estado === 'POR_REVISAR');
     $('btn-ia-abiertas').hidden = !(pendientesEx && A.datos.sesion && A.datos.sesion.iaCalifica);
     $('btn-pdfs').disabled = !A.resExamen;
-    $('btn-correo-alumnos').hidden = !(A.resExamen && res.some((r) => r.correo));
+    const tipoRes = A.resExamen ? (examenPorId(A.resExamen).tipo_examen || '') : '';
+    $('btn-correo-alumnos').hidden = !(A.resExamen && /^PERIODO_/.test(tipoRes) && res.some((r) => r.correo));
+    $('btn-paquete').hidden = !(A.resExamen && res.length && tipoRes !== 'ADMISION');
     $('cnt-revisar').hidden = !porRevisar;
     $('cnt-revisar').textContent = porRevisar;
     const conEscuela = res.some((r) => r.escuela);
@@ -768,6 +770,131 @@
       $('msg-co').innerHTML = (enviados ? '<div class="mensaje info">✓ Se enviaron ' + enviados + ' correo' + (enviados === 1 ? '' : 's') + '.</div>' : '') +
         (fallas.length ? '<div class="mensaje error">No se pudo enviar:<br>' + fallas.map(esc).join('<br>') + '</div>' : '');
       if (enviados) avisar('Exámenes enviados por correo: ' + enviados, 'ok', 6000);
+    }
+  });
+
+  // ───────────── Paquete ZIP de exámenes calificados (p. ej. semestral → subdirección) ─────────────
+  // ZIP sin compresión (los PDF ya vienen comprimidos), con nombres en UTF-8.
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function armarZip(archivos) {
+    const enc = new TextEncoder(), partes = [], central = [];
+    const d = new Date(), hora = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dia = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let off = 0;
+    for (const a of archivos) {
+      const nom = enc.encode(a.nombre), datos = a.bytes, crc = crc32(datos);
+      const loc = new DataView(new ArrayBuffer(30));
+      [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, hora, 2], [12, dia, 2], [14, crc, 4], [18, datos.length, 4], [22, datos.length, 4], [26, nom.length, 2], [28, 0, 2]]
+        .forEach(([o, v, n]) => n === 4 ? loc.setUint32(o, v, true) : loc.setUint16(o, v, true));
+      const cen = new DataView(new ArrayBuffer(46));
+      [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, hora, 2], [14, dia, 2], [16, crc, 4], [20, datos.length, 4], [24, datos.length, 4], [28, nom.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]]
+        .forEach(([o, v, n]) => n === 4 ? cen.setUint32(o, v, true) : cen.setUint16(o, v, true));
+      partes.push(new Uint8Array(loc.buffer), nom, datos);
+      central.push(new Uint8Array(cen.buffer), nom);
+      off += 30 + nom.length + datos.length;
+    }
+    const tamCen = central.reduce((s, x) => s + x.length, 0);
+    const fin = new DataView(new ArrayBuffer(22));
+    [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, archivos.length, 2], [10, archivos.length, 2], [12, tamCen, 4], [16, off, 4], [20, 0, 2]]
+      .forEach(([o, v, n]) => n === 4 ? fin.setUint32(o, v, true) : fin.setUint16(o, v, true));
+    const todo = partes.concat(central, [new Uint8Array(fin.buffer)]);
+    const out = new Uint8Array(todo.reduce((s, x) => s + x.length, 0));
+    let p = 0; todo.forEach((x) => { out.set(x, p); p += x.length; });
+    return out;
+  }
+  const limpiaNombre = (t) => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110);
+  const PQ = { lista: [], pendientes: 0, zips: null, clave: '' };
+  function abrirPaquete() {
+    const ex = examenPorId(A.resExamen);
+    const todos = A.datos.resultados.filter((r) => r.examen_id === A.resExamen && (!A.resGrupo || r.grupo === A.resGrupo));
+    PQ.lista = todos.filter((r) => r.estado !== 'POR_REVISAR').sort((a, b) => ((a.grupo || '') + a.apellidos + a.nombre).localeCompare((b.grupo || '') + b.apellidos + b.nombre, 'es', { numeric: true }));
+    PQ.pendientes = todos.length - PQ.lista.length;
+    const grupos = Array.from(new Set(PQ.lista.map((r) => r.grupo).filter(Boolean)));
+    $('pq-examen').textContent = ex.titulo + (A.resGrupo ? ' · Grupo ' + A.resGrupo : '');
+    $('pq-resumen').innerHTML = '<ul class="pequeno" style="margin:8px 0 0 18px;line-height:1.7"><li><b>' + PQ.lista.length + '</b>' + (PQ.lista.length === 1 ? ' examen' : ' exámenes') + ' calificado' + (PQ.lista.length === 1 ? '' : 's') + ' entran al ZIP</li>' +
+      (PQ.pendientes ? '<li class="texto-aviso">' + PQ.pendientes + ' con respuestas por revisar: no entran hasta que termines de calificarlos</li>' : '') + '</ul>';
+    let correoPq = '';
+    try { correoPq = localStorage.getItem('examenSeguro.correoPaquete') || ''; } catch (e) { /* */ }
+    $('pq-correo').value = correoPq || 'subdir.bachillerato@colegiolapaztijuana.edu.mx';
+    const tipo = TIPOS_EX[ex.tipo_examen] && ex.tipo_examen !== 'OTRO' ? TIPOS_EX[ex.tipo_examen].toLowerCase() : 'examen';
+    $('pq-mensaje').value = 'Buen día. Les envío los exámenes calificados del ' + tipo + ' de ' + (ex.materia || ex.titulo) +
+      (grupos.length ? ' (grupo' + (grupos.length > 1 ? 's ' : ' ') + grupos.join(', ') + ')' : '') + ': ' + PQ.lista.length + ' alumno' + (PQ.lista.length === 1 ? '' : 's') + '.' +
+      '\n\nAtentamente,\n' + ((A.datos.sesion && A.datos.sesion.nombre) || '');
+    $('msg-pq').innerHTML = '';
+    $('pq-ok').disabled = $('pq-descargar').disabled = !PQ.lista.length;
+    $('m-paquete').hidden = false;
+  }
+  // Arma los ZIP (partes de ~15 MB como máximo) con un PDF por alumno + calificaciones.csv
+  async function armarPaquetes() {
+    const clave = A.resExamen + '|' + A.resGrupo + '|' + PQ.lista.map((r) => r.codigo).join(',');
+    if (PQ.zips && PQ.clave === clave) return PQ.zips;
+    const ex = examenPorId(A.resExamen), LIM = 15 * 1024 * 1024;
+    const base = limpiaNombre('Examenes calificados - ' + ex.titulo + (A.resGrupo ? ' - Grupo ' + A.resGrupo : ''));
+    const cols = ['grupo', 'apellidos', 'nombre', 'codigo', 'calificacion', 'puntos', 'puntos_max', 'porcentaje', 'advertencias', 'motivo_envio'];
+    const csv = '\ufeff' + [cols.join(',')].concat(PQ.lista.map((r) => cols.map((c) => '"' + String(r[c] == null ? '' : r[c]).replace(/"/g, '""') + '"').join(','))).join('\n');
+    const grupos = [[{ nombre: 'Calificaciones.csv', bytes: new TextEncoder().encode(csv) }]];
+    let tam = grupos[0][0].bytes.length, hechos = 0;
+    const usados = new Set();
+    for (let i = 0; i < PQ.lista.length; i += 8) {
+      const lote = PQ.lista.slice(i, i + 8);
+      const d = await api('examenReportes', { examen_id: A.resExamen, codigos: lote.map((r) => r.codigo) }, { espera: 90000 });
+      const porCodigo = {};
+      d.reportes.forEach((r) => { porCodigo[r.codigo] = r; });
+      for (const r of lote) {
+        $('msg-pq').innerHTML = '<div class="mensaje info">Preparando PDF ' + (++hechos) + ' de ' + PQ.lista.length + ': ' + esc(r.nombre + ' ' + r.apellidos) + '…</div>';
+        const rep = porCodigo[r.codigo];
+        if (!rep) continue;
+        const bytes = await window.GenPDF.examenEvaluado(d, rep);
+        let nom = limpiaNombre((r.grupo ? r.grupo + ' - ' : '') + rep.alumno.apellidos + ' ' + rep.alumno.nombre);
+        if (usados.has(nom)) nom += ' - ' + r.codigo;
+        usados.add(nom);
+        if (tam + bytes.length > LIM && grupos[grupos.length - 1].length) { grupos.push([]); tam = 0; }
+        grupos[grupos.length - 1].push({ nombre: nom + '.pdf', bytes });
+        tam += bytes.length;
+      }
+    }
+    PQ.zips = grupos.map((g, i) => ({ nombre: base + (grupos.length > 1 ? ' - parte ' + (i + 1) + ' de ' + grupos.length : ''), bytes: armarZip(g), n: g.filter((x) => /\.pdf$/.test(x.nombre)).length }));
+    PQ.clave = clave;
+    return PQ.zips;
+  }
+  $('btn-paquete').addEventListener('click', abrirPaquete);
+  $('pq-descargar').addEventListener('click', async () => {
+    const btn = $('pq-descargar');
+    cargando(btn, true, 'Preparando…');
+    try {
+      const zips = await armarPaquetes();
+      zips.forEach((z) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([z.bytes], { type: 'application/zip' })); a.download = z.nombre + '.zip';
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      });
+      $('msg-pq').innerHTML = '<div class="mensaje info">✓ Descargado' + (zips.length > 1 ? ' en ' + zips.length + ' partes' : '') + '.</div>';
+    } catch (err) { $('msg-pq').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>'; }
+    finally { cargando(btn, false); }
+  });
+  $('pq-ok').addEventListener('click', async () => {
+    const para = $('pq-correo').value.trim().toLowerCase();
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(para)) { $('msg-pq').innerHTML = '<div class="mensaje error">Escribe un correo válido.</div>'; $('pq-correo').focus(); return; }
+    const btn = $('pq-ok');
+    cargando(btn, true, 'Preparando…');
+    $('pq-cerrar').disabled = $('pq-descargar').disabled = true;
+    let enviadas = 0;
+    try {
+      const zips = await armarPaquetes();
+      try { localStorage.setItem('examenSeguro.correoPaquete', para); } catch (e) { /* */ }
+      for (let i = 0; i < zips.length; i++) {
+        $('msg-pq').innerHTML = '<div class="mensaje info">Enviando' + (zips.length > 1 ? ' parte ' + (i + 1) + ' de ' + zips.length : '') + '…</div>';
+        await api('paqueteEnviar', { examen_id: A.resExamen, para, zip: aBase64(zips[i].bytes), nombre_archivo: zips[i].nombre, parte: i + 1, partes: zips.length,
+          mensaje: $('pq-mensaje').value, resumen: zips[i].n + (zips[i].n === 1 ? ' examen' : ' exámenes') + ' en PDF' + (i === 0 ? ' y la lista de calificaciones (Calificaciones.csv)' : '') + '.' }, { espera: 120000 });
+        enviadas++;
+      }
+      $('msg-pq').innerHTML = '<div class="mensaje info">✓ Enviado a <b>' + esc(para) + '</b>' + (zips.length > 1 ? ' en ' + zips.length + ' correos' : '') + '.</div>';
+      avisar('ZIP enviado a ' + para, 'ok', 6000);
+    } catch (err) {
+      $('msg-pq').innerHTML = (enviadas ? '<div class="mensaje info">Se enviaron ' + enviadas + ' parte(s).</div>' : '') + '<div class="mensaje error">' + esc(err.message) + '</div>';
+    } finally {
+      cargando(btn, false);
+      $('pq-cerrar').disabled = false; $('pq-descargar').disabled = !PQ.lista.length;
     }
   });
 

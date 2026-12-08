@@ -47,7 +47,7 @@
       if (r.situacion === 'NUEVO') {
         $('datos-examen-titulo').textContent = [r.examen.titulo, r.examen.nivel, r.examen.grupo ? 'Grupo ' + r.examen.grupo : ''].filter(Boolean).join(' · ');
         $('datos-admision').hidden = !r.examen.esAdmision;
-        $('datos-correo').hidden = !!r.examen.esAdmision;
+        $('datos-correo').hidden = !!r.examen.esAdmision || r.examen.pideCorreo === false;
         mostrar('p-datos');
         setTimeout(() => $('in-nombre').focus(), 50);
       } else {
@@ -88,6 +88,8 @@
       const prom = Number(d.promedio.replace(',', '.'));
       if (!d.promedio || !isFinite(prom) || prom < 5 || prom > 10) faltan.push('promedio');
       delete d.correo; delete d.correo2;
+    } else if (E.info.pideCorreo === false) {
+      delete d.escuela; delete d.promedio; delete d.correo; delete d.correo2;
     } else {
       delete d.escuela; delete d.promedio;
       d.correo = d.correo.replace(/\s+/g, '').toLowerCase(); d.correo2 = d.correo2.replace(/\s+/g, '').toLowerCase();
