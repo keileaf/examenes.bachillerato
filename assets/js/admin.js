@@ -318,6 +318,7 @@
     if (c.estado === 'ENVIADO') acc.push(['ver', 'Ver respuestas']);
     if (c.estado === 'DISPONIBLE' || c.estado === 'EN_CURSO') acc.push(['anular', 'Anular código', 'rojo']);
     if (c.estado !== 'DISPONIBLE') acc.push(['reiniciar', 'Reiniciar (borrar todo)', 'rojo']);
+    if (sinUsar(c)) acc.push(['eliminarCodigo', 'Eliminar código', 'rojo']);
     if (!acc.length) return '';
     return '<div class="menu-acc"><button class="btn secundario chico" data-menu="' + esc(c.codigo) + '">Acciones ▾</button><div class="lista" hidden>' +
       acc.map((a) => '<button data-acc="' + a[0] + '" data-cod="' + esc(c.codigo) + '" class="' + (a[2] || '') + '">' + a[1] + '</button>').join('') + '</div></div>';
@@ -348,6 +349,15 @@
 
   function accionCodigo(acc, codigo) {
     if (acc === 'ver') { abrirDetalle(codigo); return; }
+    if (acc === 'eliminarCodigo') {
+      const c = A.datos.codigos.find((x) => x.codigo === codigo) || {};
+      confirmar('Eliminar código · ' + codigo, 'El código desaparece de la lista y ya no servirá. Esto no se puede deshacer.', 'peligro', async () => {
+        await api('codigosEliminar', { examen_id: c.examen_id, codigos: [codigo] });
+        avisar('Código ' + codigo + ' eliminado', 'ok');
+        refrescar();
+      });
+      return;
+    }
     const t = TEXTOS_ACC[acc];
     const c = A.datos.codigos.find((x) => x.codigo === codigo) || {};
     confirmar(t[0] + ' · ' + codigo, (c.nombre ? c.nombre + ' ' + c.apellidos + '. ' : '') + t[1], t[2], async () => {
@@ -435,6 +445,66 @@
     $('m-codigos').hidden = false;
   }
   $('btn-hoja-codigos').addEventListener('click', () => abrirHojaCodigos('disponibles'));
+
+  // ───────────── Eliminar códigos generados de más (nunca usados) ─────────────
+  function sinUsar(c) { return c.estado === 'DISPONIBLE' || (c.estado === 'ANULADO' && !c.inicio && !c.nombre); }
+  const QC = { ex: null, libres: [], marcados: new Set() };
+  function abrirQuitarCodigos() {
+    const ex = examenPorId(A.examenSel);
+    if (!ex || !ex.examen_id) return;
+    const libres = A.datos.codigos.filter((c) => c.examen_id === ex.examen_id && sinUsar(c));
+    if (!libres.length) { avisar('Este examen no tiene códigos sin usar.', '', 5000); return; }
+    QC.ex = ex; QC.libres = libres; QC.marcados = new Set(libres.map((c) => c.codigo));
+    const grupos = Array.from(new Set(libres.map((c) => c.grupo || ''))).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+    $('qc-grupo').innerHTML = (grupos.length > 1 ? '<option value="*">Todos los grupos (' + libres.length + ')</option>' : '') +
+      grupos.map((g) => '<option value="' + esc(g) + '">' + (g ? 'Grupo ' + esc(g) : 'Sin grupo') + ' (' + libres.filter((c) => (c.grupo || '') === g).length + ')</option>').join('');
+    $('qc-grupo-caja').hidden = grupos.length < 2 && !grupos[0];
+    $('msg-qc').innerHTML = '';
+    pintarQuitar();
+    $('m-quitar').hidden = false;
+  }
+  function qcVisibles() { const g = $('qc-grupo').value; return QC.libres.filter((c) => !g || g === '*' || (c.grupo || '') === g); }
+  function pintarQuitar() {
+    const vis = qcVisibles();
+    $('qc-examen').textContent = QC.ex.titulo + ' · ' + vis.length + ' código' + (vis.length === 1 ? '' : 's') + ' sin usar';
+    $('qc-lista').innerHTML = vis.map((c) => '<label><input type="checkbox" data-qc="' + esc(c.codigo) + '"' + (QC.marcados.has(c.codigo) ? ' checked' : '') + '>' + esc(c.codigo) +
+      (c.estado === 'ANULADO' ? ' <span class="pequeno suave">(anulado)</span>' : '') + '</label>').join('');
+    qcBoton();
+  }
+  function qcSeleccion() { return qcVisibles().filter((c) => QC.marcados.has(c.codigo)); }
+  function qcBoton() {
+    const n = qcSeleccion().length, vis = qcVisibles();
+    $('btn-qc-eliminar').textContent = 'Eliminar ' + n + ' código' + (n === 1 ? '' : 's');
+    $('btn-qc-eliminar').disabled = !n;
+    $('qc-todos').checked = n === vis.length;
+  }
+  $('qc-grupo').addEventListener('change', pintarQuitar);
+  $('qc-lista').addEventListener('change', (e) => {
+    const k = e.target.closest('[data-qc]'); if (!k) return;
+    if (k.checked) QC.marcados.add(k.dataset.qc); else QC.marcados.delete(k.dataset.qc);
+    qcBoton();
+  });
+  $('qc-todos').addEventListener('change', (e) => {
+    qcVisibles().forEach((c) => { if (e.target.checked) QC.marcados.add(c.codigo); else QC.marcados.delete(c.codigo); });
+    pintarQuitar();
+  });
+  $('btn-quitar-codigos').addEventListener('click', abrirQuitarCodigos);
+  $('btn-qc-eliminar').addEventListener('click', async () => {
+    const sel = qcSeleccion();
+    if (!sel.length) return;
+    const btn = $('btn-qc-eliminar');
+    cargando(btn, true, 'Eliminando…');
+    $('msg-qc').innerHTML = '';
+    try {
+      const r = await api('codigosEliminar', { examen_id: QC.ex.examen_id, codigos: sel.map((c) => c.codigo) }, { espera: 60000 });
+      $('m-quitar').hidden = true;
+      avisar(r.eliminados + ' código' + (r.eliminados === 1 ? '' : 's') + ' eliminado' + (r.eliminados === 1 ? '' : 's') +
+        (r.omitidos ? ' · ' + r.omitidos + ' no, porque alguien ya lo' + (r.omitidos === 1 ? '' : 's') + ' empezó' : ''), 'ok', 6000);
+      refrescar();
+    } catch (err) {
+      $('msg-qc').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
+    } finally { cargando(btn, false); qcBoton(); }
+  });
   async function pdfHojaCodigos() {
     const ex = examenPorId(A.ultimos.examen_id) || {};
     const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
