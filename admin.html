@@ -84,6 +84,7 @@
             <select class="entrada" id="sel-examen" style="width:auto"></select>
             <label class="pequeno" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="chk-anulados"> Ver anulados</label>
             <button class="btn secundario" id="btn-hoja-codigos" title="Imprime o envía por correo los códigos que aún no se usan">🖨 Imprimir códigos</button>
+            <button class="btn btn-borrar" id="btn-quitar-codigos" title="Elimina códigos que se generaron de más y nadie usó">✕ Códigos sin usar</button>
             <button class="btn" id="btn-generar">+ Generar códigos</button>
           </div>
         </div>
@@ -191,6 +192,23 @@
       <div id="msg-cod"></div>
       <div class="acciones">
         <button class="btn secundario" data-cerrar>Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: eliminar códigos sin usar -->
+  <div class="modal-fondo" id="m-quitar" hidden>
+    <div class="modal">
+      <h2>Eliminar códigos sin usar</h2>
+      <p class="suave" id="qc-examen"></p>
+      <p class="pequeno suave">Solo aparecen los códigos que <b>nadie ha usado</b>. Los que ya se están contestando o se enviaron no se tocan.</p>
+      <div class="campo" id="qc-grupo-caja"><label for="qc-grupo">Grupo</label><select class="entrada" id="qc-grupo"></select></div>
+      <label class="pequeno" style="display:flex;gap:6px;align-items:center;margin:4px 0 8px"><input type="checkbox" id="qc-todos" checked> Marcar todos</label>
+      <div class="lista-codigos qc-lista" id="qc-lista"></div>
+      <div id="msg-qc"></div>
+      <div class="acciones">
+        <button class="btn secundario" data-cerrar>Cancelar</button>
+        <button class="btn peligro" id="btn-qc-eliminar">Eliminar</button>
       </div>
     </div>
   </div>
