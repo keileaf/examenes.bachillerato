@@ -106,6 +106,7 @@
             <button class="btn secundario" id="btn-evidencias">📁 Evidencias</button>
             <button class="btn btn-borrar" id="btn-res-eliminar" hidden title="Elimina los resultados seleccionados">✕ Eliminar</button>
             <button class="btn secundario" id="btn-correo-alumnos" hidden title="Envía a cada alumno su examen calificado a su correo">📧 Enviar a los alumnos</button>
+            <button class="btn secundario" id="btn-paquete" hidden title="Un ZIP con los exámenes calificados de todos los alumnos, por correo (p. ej. a la subdirección)">📦 Enviar ZIP (subdirección)</button>
             <button class="btn secundario" id="btn-ia-abiertas" hidden title="La IA califica las preguntas abiertas que quedaron pendientes">✨ Calificar abiertas con IA</button>
             <button class="btn secundario" id="btn-csv">Descargar CSV</button>
           </div>
@@ -366,6 +367,27 @@
       <div class="acciones">
         <button class="btn secundario" data-cerrar id="co-cerrar">Cerrar</button>
         <button class="btn" id="co-ok">📧 Enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: paquete ZIP de exámenes calificados -->
+  <div class="modal-fondo" id="m-paquete" hidden>
+    <div class="modal ancho">
+      <h2>Enviar exámenes calificados en un ZIP</h2>
+      <p class="suave" id="pq-examen"></p>
+      <div id="pq-resumen"></div>
+      <div class="campo" style="margin-top:12px">
+        <label for="pq-correo">Enviar a</label>
+        <input class="entrada" id="pq-correo" type="email" maxlength="120" placeholder="subdir.bachillerato@colegiolapaztijuana.edu.mx">
+      </div>
+      <div class="campo"><label for="pq-mensaje">Descripción de lo que se envía</label><textarea class="entrada" id="pq-mensaje" rows="3" maxlength="2000"></textarea></div>
+      <p class="pequeno suave">El ZIP trae un PDF por alumno y una lista de calificaciones (CSV, se abre con Excel). Si pesa mucho, se manda en varios correos («parte 1 de 2»…).</p>
+      <div id="msg-pq"></div>
+      <div class="acciones">
+        <button class="btn secundario" data-cerrar id="pq-cerrar">Cerrar</button>
+        <button class="btn secundario" id="pq-descargar">⬇ Solo descargar ZIP</button>
+        <button class="btn" id="pq-ok">📦 Generar y enviar</button>
       </div>
     </div>
   </div>
