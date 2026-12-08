@@ -518,11 +518,11 @@
     $('cnt-revisar').hidden = !porRevisar;
     $('cnt-revisar').textContent = porRevisar;
     const conEscuela = res.some((r) => r.escuela);
-    // Selección para eliminar (solo con un examen elegido; se limpia lo que ya no está en la lista)
+    // Selección para eliminar (con un examen elegido o con todos; se limpia lo que ya no está en la lista)
     if (!A.resSel) A.resSel = new Set();
-    const visibles = new Set(res.map((r) => r.codigo));
-    A.resSel.forEach((c) => { if (!A.resExamen || !visibles.has(c)) A.resSel.delete(c); });
-    const marcar = !!A.resExamen && res.length > 0;
+    const visibles = new Set(res.map(claveRes));
+    A.resSel.forEach((c) => { if (!visibles.has(c)) A.resSel.delete(c); });
+    const marcar = res.length > 0;
     $('btn-res-eliminar').hidden = !marcar;
     $('btn-res-eliminar').disabled = !A.resSel.size;
     $('btn-res-eliminar').textContent = '✕ Eliminar' + (A.resSel.size ? ' (' + A.resSel.size + ')' : '');
@@ -530,8 +530,8 @@
     let html = '<thead><tr>' + (marcar ? '<th class="col-sel"><input type="checkbox" id="res-sel-todos" title="Seleccionar todos los de la lista"' + (todos ? ' checked' : '') + '></th>' : '') + '<th>Alumno</th><th>Grupo</th>' + (conEscuela ? '<th>Escuela</th><th>Prom.</th>' : '') + '<th>Calificación</th><th>Puntos</th><th>Advert.</th><th>Envío</th><th>Estado</th><th></th></tr></thead><tbody>';
     if (!res.length) html += '<tr><td colspan="11" class="vacio">Aún no hay exámenes enviados.</td></tr>';
     res.forEach((r) => {
-      html += '<tr' + (A.resSel.has(r.codigo) ? ' class="sel"' : '') + '>' +
-        (marcar ? '<td class="col-sel"><input type="checkbox" data-sel="' + esc(r.codigo) + '"' + (A.resSel.has(r.codigo) ? ' checked' : '') + ' aria-label="Seleccionar"></td>' : '') + '<td><b>' + esc(r.nombre + ' ' + r.apellidos) + '</b><div class="pequeno suave mono">' + esc(r.codigo) + ' · ' + esc(r.examen) + '</div>' +
+      html += '<tr' + (A.resSel.has(claveRes(r)) ? ' class="sel"' : '') + '>' +
+        (marcar ? '<td class="col-sel"><input type="checkbox" data-sel="' + esc(claveRes(r)) + '"' + (A.resSel.has(claveRes(r)) ? ' checked' : '') + ' aria-label="Seleccionar"></td>' : '') + '<td><b>' + esc(r.nombre + ' ' + r.apellidos) + '</b><div class="pequeno suave mono">' + esc(r.codigo) + ' · ' + esc(r.examen) + '</div>' +
         (r.correo ? '<div class="pequeno suave" title="' + esc(r.correo) + '">' + (r.correo_enviado ? '✉️ Enviado ' + fechaHora(r.correo_enviado) : '✉️ ' + esc(r.correo)) + '</div>' : '') + '</td>' +
         '<td>' + esc(r.grupo || '—') + '</td>' + (conEscuela ? '<td>' + esc(r.escuela) + '</td><td>' + esc(r.promedio) + '</td>' : '') +
         '<td><span class="calif">' + r.calificacion.toFixed(1) + '</span></td>' +
@@ -548,6 +548,7 @@
     $('tabla-resultados').innerHTML = html + '</tbody>';
   }
   const fmt = (n) => (Math.round(Number(n) * 10) / 10).toString();
+  function claveRes(r) { return r.examen_id + '|' + r.codigo; }
   $('tabla-resultados').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ver]');
     if (b) { abrirDetalle(b.dataset.ver); return; }
@@ -570,24 +571,34 @@
     pintarResultados();
   });
   $('btn-res-eliminar').addEventListener('click', () => {
-    const lista = A.datos.resultados.filter((r) => r.examen_id === A.resExamen && A.resSel.has(r.codigo));
+    const lista = A.datos.resultados.filter((r) => A.resSel.has(claveRes(r)));
     if (lista.length) eliminarResultados(lista);
   });
 
-  // Elimina uno o varios resultados de UN examen: calificación, respuestas, incidencias y código. Sin deshacer.
+  // Elimina uno o varios resultados (de uno o varios exámenes): calificación, respuestas, incidencias y código. Sin deshacer.
   function eliminarResultados(lista) {
-    const ex = lista[0].examen_id;
-    const titulo = lista[0].examen;
+    const porExamen = {};
+    lista.forEach((x) => { (porExamen[x.examen_id] = porExamen[x.examen_id] || []).push(x); });
+    const exams = Object.keys(porExamen);
+    const titulo = exams.length === 1 ? lista[0].examen : '';
     const varios = lista.length > 1;
     confirmar(varios ? 'Eliminar ' + lista.length + ' resultados' : 'Eliminar resultado', '', 'peligro', async () => {
-      const r = await api('resultadosEliminar', { examen_id: ex, codigos: lista.map((x) => x.codigo), confirmacion: varios ? $('conf-escribe').value : '' }, { espera: 120000 });
-      lista.forEach((x) => A.resSel && A.resSel.delete(x.codigo));
-      avisar(r.eliminados === 1 ? 'Resultado eliminado' : r.eliminados + ' resultados eliminados', 'ok', 5000);
-      refrescar();
+      const conf = varios ? $('conf-escribe').value : '';
+      let total = 0;
+      try {
+        for (const ex of exams) {
+          const r = await api('resultadosEliminar', { examen_id: ex, codigos: porExamen[ex].map((x) => x.codigo), confirmacion: conf }, { espera: 120000 });
+          total += r.eliminados;
+          porExamen[ex].forEach((x) => A.resSel && A.resSel.delete(claveRes(x)));
+        }
+      } finally {
+        if (total) avisar(total === 1 ? 'Resultado eliminado' : total + ' resultados eliminados', 'ok', 5000);
+        refrescar();
+      }
     });
-    const nombres = lista.slice(0, 8).map((x) => '<li>' + esc(x.nombre + ' ' + x.apellidos) + ' <span class="suave">(' + esc(x.grupo || 'sin grupo') + ' · ' + x.calificacion.toFixed(1) + ')</span></li>').join('') +
+    const nombres = lista.slice(0, 8).map((x) => '<li>' + esc(x.nombre + ' ' + x.apellidos) + ' <span class="suave">(' + esc((titulo ? '' : x.examen + ' · ') + (x.grupo || 'sin grupo')) + ' · ' + x.calificacion.toFixed(1) + ')</span></li>').join('') +
       (lista.length > 8 ? '<li class="suave">… y ' + (lista.length - 8) + ' más</li>' : '');
-    $('conf-texto').innerHTML = 'Del examen <b>«' + esc(titulo) + '»</b> se borrará' + (varios ? 'n' : '') + ':<ul style="margin:8px 0 8px 18px">' + nombres + '</ul>' +
+    $('conf-texto').innerHTML = (titulo ? 'Del examen <b>«' + esc(titulo) + '»</b> se borrará' : 'De <b>' + exams.length + ' exámenes</b> se borrará') + (varios ? 'n' : '') + ':<ul style="margin:8px 0 8px 18px">' + nombres + '</ul>' +
       'Con su <b>calificación, sus respuestas, sus incidencias y su código</b>. <b>No se puede deshacer.</b>' +
       '<br><br>Si necesitas conservar algo, antes descarga el CSV o sus PDF.';
     const okBtn = $('conf-ok');
