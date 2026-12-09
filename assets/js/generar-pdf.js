@@ -244,7 +244,8 @@
     return paginas;
   }
 
-  async function paginaAJpeg(rec, html) {
+  async function paginaAJpeg(rec, html, calidad) {
+    const esc_ = (calidad && calidad.escala) || ESCALA, q = (calidad && calidad.q) || 0.9;
     const cont = document.createElement('div');
     cont.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
     const st = document.createElement('style');
@@ -264,11 +265,11 @@
     });
     if (img.decode) { try { await img.decode(); } catch (e) { /* ya cargó */ } }
     const c = document.createElement('canvas');
-    c.width = ANCHO * ESCALA; c.height = ALTO * ESCALA;
+    c.width = Math.round(ANCHO * esc_); c.height = Math.round(ALTO * esc_);
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    const datos = c.toDataURL('image/jpeg', 0.9);
+    const datos = c.toDataURL('image/jpeg', q);
     return Uint8Array.from(atob(datos.split(',')[1]), (ch) => ch.charCodeAt(0));
   }
 
@@ -287,7 +288,8 @@
     await rec.porExamen[id];
   }
 
-  async function examenEvaluado(d, r, etiqueta) {
+  /** calidad (opcional): { escala, q } — más bajo = PDF más ligero (para mandar muchos en un ZIP). */
+  async function examenEvaluado(d, r, etiqueta, calidad) {
     const rec = await prepararRecursos();
     await precargarImagenes(d, r, rec);
     const PDFLib = await cargarPdfLib();
@@ -301,7 +303,7 @@
     const pieIzq = [nombre, d.examen.titulo, dxp.semestre ? 'Semestre ' + dxp.semestre : ''].filter(Boolean).join(' · ');
     for (let i = 0; i < paginas.length; i++) {
       const pie = '<div class="rp-pie"><span>' + esc(pieIzq) + '</span><span>Página ' + (i + 1) + ' de ' + paginas.length + '</span></div>';
-      const jpg = await doc.embedJpg(await paginaAJpeg(rec, paginas[i].join('') + pie));
+      const jpg = await doc.embedJpg(await paginaAJpeg(rec, paginas[i].join('') + pie, calidad));
       const p = doc.addPage([612, 792]);
       p.drawImage(jpg, { x: 0, y: 0, width: 612, height: 792 });
     }

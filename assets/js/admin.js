@@ -812,7 +812,8 @@
     const grupos = Array.from(new Set(PQ.lista.map((r) => r.grupo).filter(Boolean)));
     $('pq-examen').textContent = ex.titulo + (A.resGrupo ? ' · Grupo ' + A.resGrupo : '');
     $('pq-resumen').innerHTML = '<ul class="pequeno" style="margin:8px 0 0 18px;line-height:1.7"><li><b>' + PQ.lista.length + '</b>' + (PQ.lista.length === 1 ? ' examen' : ' exámenes') + ' calificado' + (PQ.lista.length === 1 ? '' : 's') + ' entran al ZIP</li>' +
-      (PQ.pendientes ? '<li class="texto-aviso">' + PQ.pendientes + ' con respuestas por revisar: no entran hasta que termines de calificarlos</li>' : '') + '</ul>';
+      (PQ.pendientes ? '<li class="texto-aviso"><b>' + PQ.pendientes + ' NO entran</b> porque tienen respuestas por revisar (termina de calificarlos y vuelve a abrir esta ventana): ' +
+        esc(todos.filter((r) => r.estado === 'POR_REVISAR').map((r) => r.nombre + ' ' + r.apellidos).join(', ')) + '</li>' : '') + '</ul>';
     let correoPq = '';
     try { correoPq = localStorage.getItem('examenSeguro.correoPaquete') || ''; } catch (e) { /* */ }
     $('pq-correo').value = correoPq || 'subdir.bachillerato@colegiolapaztijuana.edu.mx';
@@ -828,7 +829,11 @@
   async function armarPaquetes() {
     const clave = A.resExamen + '|' + A.resGrupo + '|' + PQ.lista.map((r) => r.codigo).join(',');
     if (PQ.zips && PQ.clave === clave) return PQ.zips;
-    const ex = examenPorId(A.resExamen), LIM = 15 * 1024 * 1024;
+    // Todo debe caber en UN correo (~17 MB antes de codificar): cada PDF se hace con la calidad más alta que quepa en su parte.
+    const ex = examenPorId(A.resExamen), LIM = 17 * 1024 * 1024;
+    const porAlumno = Math.floor((LIM - 200 * 1024) / Math.max(1, PQ.lista.length));
+    const CALIDADES = [{ escala: 1.6, q: 0.72 }, { escala: 1.3, q: 0.6 }, { escala: 1.1, q: 0.5 }, { escala: 1, q: 0.4 }, { escala: 0.9, q: 0.35 }];
+    let nivel = 0; // empieza en la calidad que le funcionó al alumno anterior (casi siempre pesan parecido)
     const base = limpiaNombre('Examenes calificados - ' + ex.titulo + (A.resGrupo ? ' - Grupo ' + A.resGrupo : ''));
     const cols = ['grupo', 'apellidos', 'nombre', 'codigo', 'calificacion', 'puntos', 'puntos_max', 'porcentaje', 'advertencias', 'motivo_envio'];
     const csv = '\ufeff' + [cols.join(',')].concat(PQ.lista.map((r) => cols.map((c) => '"' + String(r[c] == null ? '' : r[c]).replace(/"/g, '""') + '"').join(','))).join('\n');
@@ -844,7 +849,11 @@
         $('msg-pq').innerHTML = '<div class="mensaje info">Preparando PDF ' + (++hechos) + ' de ' + PQ.lista.length + ': ' + esc(r.nombre + ' ' + r.apellidos) + '…</div>';
         const rep = porCodigo[r.codigo];
         if (!rep) continue;
-        const bytes = await window.GenPDF.examenEvaluado(d, rep);
+        let bytes = await window.GenPDF.examenEvaluado(d, rep, undefined, CALIDADES[nivel]);
+        while (bytes.length > porAlumno && nivel < CALIDADES.length - 1) {
+          nivel++;
+          bytes = await window.GenPDF.examenEvaluado(d, rep, undefined, CALIDADES[nivel]);
+        }
         let nom = limpiaNombre((r.grupo ? r.grupo + ' - ' : '') + rep.alumno.apellidos + ' ' + rep.alumno.nombre);
         if (usados.has(nom)) nom += ' - ' + r.codigo;
         usados.add(nom);
