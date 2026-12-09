@@ -831,7 +831,8 @@
     if (PQ.zips && PQ.clave === clave) return PQ.zips;
     // Todo debe caber en UN correo (~17 MB antes de codificar): cada PDF se hace con la calidad más alta que quepa en su parte.
     const ex = examenPorId(A.resExamen), LIM = 17 * 1024 * 1024;
-    const porAlumno = Math.floor((LIM - 200 * 1024) / Math.max(1, PQ.lista.length));
+    // Máx. ~450 KB por alumno aunque sean pocos: el ZIP sube más rápido desde el internet de la escuela.
+    const porAlumno = Math.min(450 * 1024, Math.floor((LIM - 200 * 1024) / Math.max(1, PQ.lista.length)));
     const CALIDADES = [{ escala: 1.6, q: 0.72 }, { escala: 1.3, q: 0.6 }, { escala: 1.1, q: 0.5 }, { escala: 1, q: 0.4 }, { escala: 0.9, q: 0.35 }];
     let nivel = 0; // empieza en la calidad que le funcionó al alumno anterior (casi siempre pesan parecido)
     const base = limpiaNombre('Examenes calificados - ' + ex.titulo + (A.resGrupo ? ' - Grupo ' + A.resGrupo : ''));
@@ -894,13 +895,15 @@
       for (let i = 0; i < zips.length; i++) {
         $('msg-pq').innerHTML = '<div class="mensaje info">Enviando' + (zips.length > 1 ? ' parte ' + (i + 1) + ' de ' + zips.length : '') + '…</div>';
         await api('paqueteEnviar', { examen_id: A.resExamen, para, zip: aBase64(zips[i].bytes), nombre_archivo: zips[i].nombre, parte: i + 1, partes: zips.length,
-          mensaje: $('pq-mensaje').value, resumen: zips[i].n + (zips[i].n === 1 ? ' examen' : ' exámenes') + ' en PDF' + (i === 0 ? ' y la lista de calificaciones (Calificaciones.csv)' : '') + '.' }, { espera: 120000 });
+          mensaje: $('pq-mensaje').value, resumen: zips[i].n + (zips[i].n === 1 ? ' examen' : ' exámenes') + ' en PDF' + (i === 0 ? ' y la lista de calificaciones (Calificaciones.csv)' : '') + '.' },
+          { espera: 360000, reintentos: 0 }); // sin reintento automático: evita que el correo llegue dos veces
         enviadas++;
       }
       $('msg-pq').innerHTML = '<div class="mensaje info">✓ Enviado a <b>' + esc(para) + '</b>' + (zips.length > 1 ? ' en ' + zips.length + ' correos' : '') + '.</div>';
       avisar('ZIP enviado a ' + para, 'ok', 6000);
     } catch (err) {
-      $('msg-pq').innerHTML = (enviadas ? '<div class="mensaje info">Se enviaron ' + enviadas + ' parte(s).</div>' : '') + '<div class="mensaje error">' + esc(err.message) + '</div>';
+      $('msg-pq').innerHTML = (enviadas ? '<div class="mensaje info">Se enviaron ' + enviadas + ' parte(s).</div>' : '') + '<div class="mensaje error">' + esc(err.message) +
+        (err.red ? '<br>Es posible que el correo sí haya salido: antes de volver a enviarlo, confirma con quien lo recibe.' : '') + '</div>';
     } finally {
       cargando(btn, false);
       $('pq-cerrar').disabled = false; $('pq-descargar').disabled = !PQ.lista.length;
