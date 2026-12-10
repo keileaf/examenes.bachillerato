@@ -563,6 +563,7 @@
       '</div>' +
       (pal ? '<div class="ps-der">' +
         (corre ? '<button type="button" class="btn ps-ejecutar">▶ Ejecutar</button><button type="button" class="btn secundario ps-detener" hidden>■ Detener</button>' : '') +
+        (FORMATEA[lang] ? '<button type="button" class="btn secundario ps-formato" title="Acomoda la sangría de todo tu código (como Ctrl+T en Processing)">{ } Acomodar código <kbd>Ctrl+T</kbd></button>' : '') +
         '<div class="ps-tit">Instrucciones</div><div class="ps-paleta">' + pal.ins.map((b) => btn(b, 'ps-ins')).join('') + '</div>' +
         '<div class="ps-tit">' + esc(pal.opsTit) + '</div><div class="ps-ops">' + pal.ops.map((b) => btn(b, 'ps-op')).join('') + '</div>' +
         (pal.extra ? '<div class="ps-tit">' + esc(pal.extra.tit) + '</div><div class="ps-ops ps-extra">' + pal.extra.items.map((b) => btn(b, 'ps-op ps-cp5')).join('') + '</div>' : '') +
@@ -577,6 +578,31 @@
   }
   const SHIM_JS = 'const __s=Date.now();const __f=(v)=>{try{return typeof v==="string"?v:(v&&typeof v==="object"?JSON.stringify(v):String(v))}catch(e){return String(v)}};' +
     'const __lp=()=>{if(Date.now()-__s>3000)throw new Error("El programa tardó demasiado: ¿un ciclo que nunca termina?");return false;};';
+
+  // ── Acomodar código (Ctrl+T, como en Processing): rehace la sangría según las llaves { } ──
+  const FORMATEA = { processing: 2, javascript: 4, java: 4, c: 4, cpp: 4, csharp: 4 };
+  function acomodarCodigo(texto, lang) {
+    const unidad = ' '.repeat(FORMATEA[lang] || 4);
+    let nivel = 0, enComentario = false;
+    return String(texto).replace(/\t/g, '    ').split('\n').map((lineaOrig) => {
+      const l = lineaOrig.trim();
+      if (!l) return '';
+      // Quita textos, caracteres y comentarios para contar solo las llaves de código
+      let limpio = '', i = 0;
+      while (i < l.length) {
+        if (enComentario) { const f = l.indexOf('*/', i); if (f < 0) { i = l.length; } else { enComentario = false; i = f + 2; } continue; }
+        const c = l[i];
+        if (c === '/' && l[i + 1] === '/') break;
+        if (c === '/' && l[i + 1] === '*') { enComentario = true; i += 2; continue; }
+        if (c === '"' || c === "'" || c === '`') { const q = c; i++; while (i < l.length && l[i] !== q) i += l[i] === '\\' ? 2 : 1; i++; continue; }
+        limpio += c; i++;
+      }
+      const cierraAlInicio = (limpio.match(/^[}\])]+/) || [''])[0].length;
+      const esta = Math.max(0, nivel - cierraAlInicio);
+      for (const c of limpio) { if (c === '{' || c === '(' || c === '[') nivel++; else if (c === '}' || c === ')' || c === ']') nivel = Math.max(0, nivel - 1); }
+      return unidad.repeat(esta) + l;
+    }).join('\n');
+  }
 
   function conectarEditor(caja, it, lang) {
     const ta = caja.querySelector('.ps-codigo'), res = caja.querySelector('.ps-res'), gut = caja.querySelector('.ps-gutter');
@@ -621,6 +647,46 @@
         if (abre.test(linea.replace(/\/\/.*$/, ''))) sang += '    ';
         poner(v.slice(0, i), v.slice(j), '\n' + sang, i + 1 + sang.length);
       }
+    });
+    const acomodar = () => {
+      if (!FORMATEA[lang]) return;
+      const nuevo = acomodarCodigo(ta.value, lang);
+      if (nuevo === ta.value) return;
+      const lin = ta.value.slice(0, ta.selectionStart).split('\n').length;
+      ta.value = nuevo;
+      const pos = nuevo.split('\n').slice(0, lin).join('\n').length;
+      ta.selectionStart = ta.selectionEnd = pos;
+      cambio();
+    };
+    ta.addEventListener('acomodar', acomodar);
+    const bFmt = caja.querySelector('.ps-formato');
+    if (bFmt) bFmt.addEventListener('click', () => { ta.focus(); acomodar(); });
+    // Código del enunciado → botón para pasarlo al editor (sin copiar y pegar)
+    const preg = caja.closest('.pregunta');
+    if (preg) preg.querySelectorAll('.enc .texto pre.codigo').forEach((pre) => {
+      if (pre.nextElementSibling && pre.nextElementSibling.classList.contains('pasar-editor')) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn secundario pasar-editor';
+      b.textContent = '⤵ Pasar este código a mi editor';
+      b.addEventListener('click', () => {
+        const lineas = pre.querySelectorAll('.ln');
+        const codigo = lineas.length ? Array.from(lineas, (x) => x.textContent.replace(/\n$/, '')).join('\n') : pre.textContent.replace(/\n$/, '');
+        const actual = ta.value.trim();
+        const pal = PALETAS[lang];
+        if (!actual || actual === String(it.plantilla || '').trim() || (pal && actual === String(pal.inicial || '').trim())) {
+          ta.value = codigo; ta.selectionStart = ta.selectionEnd = 0;
+        } else {
+          const i = ta.selectionEnd, v = ta.value;
+          const ins = (i > 0 && v[i - 1] !== '\n' ? '\n' : '') + codigo + '\n';
+          ta.value = v.slice(0, i) + ins + v.slice(i);
+          ta.selectionStart = ta.selectionEnd = i + ins.length;
+        }
+        cambio();
+        ta.focus();
+        caja.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        avisar('Listo: el código quedó en tu editor.', 'ok', 3000);
+      });
+      pre.insertAdjacentElement('afterend', b);
     });
     caja.querySelectorAll('[data-ins]').forEach((b) => b.addEventListener('click', () => {
       const i = ta.selectionStart, j = ta.selectionEnd, v = ta.value;
@@ -1197,7 +1263,7 @@
       if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
       else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
       // En Chrome/Edge: la tecla Esc y la tecla Windows quedan capturadas (hay que mantener Esc para salir)
-      if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape', 'MetaLeft', 'MetaRight', 'F11']).catch(() => {});
+      if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape', 'MetaLeft', 'MetaRight', 'F11', 'KeyT']).catch(() => {});
     } catch (e) { /* el navegador lo rechazó */ }
   }
   function salirPantallaCompleta() {
@@ -1240,6 +1306,12 @@
       const ctrl = e.ctrlKey || e.metaKey;
       if (k === 'PrintScreen') { capturaPantalla(); e.preventDefault(); return; }
       if (ctrl && e.shiftKey && /^[ijcks]$/i.test(k)) { bloquearTecla(e, 'Ctrl+Shift+' + k.toUpperCase(), 'HERRAMIENTAS_DESARROLLADOR'); return; }
+      // Ctrl+T dentro del editor de código = acomodar el código (como en Processing); no es falta
+      if (ctrl && !e.shiftKey && !e.altKey && k.toLowerCase() === 't' && e.target.classList && e.target.classList.contains('ps-codigo')) {
+        e.preventDefault(); e.stopPropagation();
+        e.target.dispatchEvent(new Event('acomodar'));
+        return;
+      }
       if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home')) { bloquearTecla(e, 'Alt+' + k); return; }
       for (const regla of TECLAS_BLOQUEADAS) {
         if (regla.ctrl && !ctrl) continue;
