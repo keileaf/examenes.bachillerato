@@ -720,3 +720,8 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid #b9c2d0; border
 .qc-lista label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .qc-lista label:has(input:not(:checked)) { color: #9aa5b5; text-decoration: line-through; }
 .btn.btn-borrar:disabled { color: #d9a3a3; border-color: #eed3d3; background: #fff; }
+
+/* Acomodar código y pasar código del enunciado al editor */
+.ps-formato { width: 100%; margin-top: 8px; font-size: 13px; }
+.ps-formato kbd { font-size: 11px; margin-left: 4px; }
+.pasar-editor { display: block; margin: 6px 0 10px; font-size: 13px; padding: 6px 12px; }
