@@ -332,7 +332,7 @@
       cuerpo = '<textarea class="entrada" data-resp maxlength="2000" spellcheck="false" autocomplete="off" placeholder="Escribe tu respuesta…">' + esc(valor) + '</textarea>';
     } else {
       const ph = it.tipo === 'conjunto' ? 'Ej. -2, 0, 5' : 'Tu resultado';
-      cuerpo = '<div class="resp-corta"><input class="entrada" data-resp maxlength="120" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="' + ph + '" value="' + esc(valor) + '">' +
+      cuerpo = '<div class="resp-corta"><input class="entrada" data-resp maxlength="120" spellcheck="false" autocomplete="one-time-code" name="r-' + Math.random().toString(36).slice(2, 8) + '" autocorrect="off" autocapitalize="off" placeholder="' + ph + '" value="' + esc(valor) + '">' +
         '<div class="vista" data-vista></div></div>';
     }
     const ayudaTipo = { completar: it.modo === 'banco' ? 'Arrastra cada palabra a su espacio (o tócala para ponerla en el siguiente espacio vacío). Toca una palabra colocada para regresarla.' : 'Escribe la palabra que falta en cada espacio.',
@@ -352,7 +352,7 @@
       '<div class="completar">' + it.partes.map((p) => {
       if (p.t != null) return '<span class="cp-texto">' + esc(p.t).replace(/\n/g, '<br>') + '</span>';
       const v = dadas[p.h] || '';
-      if (!banco) return '<input class="hueco" data-h="' + p.h + '" value="' + esc(v) + '" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Espacio ' + (p.h + 1) + '" style="width:' + Math.max(7, Math.min(22, v.length + 3)) + 'ch">';
+      if (!banco) return '<input class="hueco" data-h="' + p.h + '" value="' + esc(v) + '" maxlength="80" autocomplete="one-time-code" name="r-' + Math.random().toString(36).slice(2, 8) + '" spellcheck="false" aria-label="Espacio ' + (p.h + 1) + '" style="width:' + Math.max(7, Math.min(22, v.length + 3)) + 'ch">';
       return '<span class="hueco-drop' + (v ? ' lleno' : '') + '" data-h="' + p.h + '" tabindex="0" role="button" aria-label="Espacio ' + (p.h + 1) + '">' + (v ? esc(v) : '&nbsp;') + '</span>';
     }).join('') + '</div>';
     if (banco) {
@@ -603,6 +603,15 @@
       return unidad.repeat(esta) + l;
     }).join('\n');
   }
+
+  // Chrome a veces rellena un campo de respuesta con un usuario guardado (p. ej. «keileaf»). Si lo detectamos, lo vaciamos.
+  setInterval(() => {
+    ['.pregunta input:autofill', '.pregunta input:-webkit-autofill'].forEach((sel) => {
+      let lista = [];
+      try { lista = document.querySelectorAll(sel); } catch (e) { return; }
+      lista.forEach((el) => { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    });
+  }, 700);
 
   function conectarEditor(caja, it, lang) {
     const ta = caja.querySelector('.ps-codigo'), res = caja.querySelector('.ps-res'), gut = caja.querySelector('.ps-gutter');
@@ -914,7 +923,7 @@
       '<div class="tabla-lista-envoltura"><table class="tabla-lista"><thead><tr>' + it.columnas.map((c) => '<th>' + esc(c.nombre) + '</th>').join('') + '</tr></thead><tbody>';
     for (let r = 0; r < filas; r++) {
       h += '<tr>' + it.columnas.map((c, ci) => r < c.cantidad
-        ? '<td><input class="entrada tl-celda" data-c="' + ci + '" data-r="' + r + '" maxlength="120" autocomplete="off" spellcheck="false" aria-label="' + esc(c.nombre) + ' ' + (r + 1) + '" value="' + esc(((dadas[ci] || [])[r]) || '') + '"></td>'
+        ? '<td><input class="entrada tl-celda" data-c="' + ci + '" data-r="' + r + '" maxlength="120" autocomplete="one-time-code" name="r-' + Math.random().toString(36).slice(2, 8) + '" spellcheck="false" aria-label="' + esc(c.nombre) + ' ' + (r + 1) + '" value="' + esc(((dadas[ci] || [])[r]) || '') + '"></td>'
         : '<td class="tl-nada"></td>').join('') + '</tr>';
     }
     return h + '</tbody></table></div><div class="ayuda-tipo">Escribe una respuesta en cada casilla. No repitas: cada respuesta válida y distinta suma puntos.</div>';
@@ -988,7 +997,7 @@
         if (!blancas.has(k)) { t += '<td class="cz-negra"></td>'; continue; }
         const num = it.numeros[k];
         t += '<td class="cz">' + (num ? '<span class="cz-n">' + num + '</span>' : '') +
-          '<input maxlength="1" data-k="' + k + '" value="' + esc(dadas[k] || '') + '" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Casilla ' + (f + 1) + ',' + (c + 1) + '"></td>';
+          '<input maxlength="1" data-k="' + k + '" value="' + esc(dadas[k] || '') + '" autocomplete="one-time-code" name="r-' + Math.random().toString(36).slice(2, 8) + '" spellcheck="false" autocapitalize="characters" aria-label="Casilla ' + (f + 1) + ',' + (c + 1) + '"></td>';
       }
       t += '</tr>';
     }
