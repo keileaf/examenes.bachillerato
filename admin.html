@@ -63,6 +63,7 @@
           <h2 id="tit-examenes">Mis exámenes</h2>
           <div class="herr">
             <button class="btn secundario" id="btn-semestral">📚 Crear semestral</button>
+            <button class="btn secundario" id="btn-extraordinario" title="Junta preguntas de tus exámenes de periodo en un extraordinario (calificación máxima 8)">📕 Crear extraordinario</button>
             <button class="btn secundario" id="btn-importar">✨ Importar con IA (PDF o fotos)</button>
             <button class="btn" id="btn-nuevo-examen">+ Nuevo examen</button>
           </div>
@@ -441,10 +442,11 @@
   <!-- Modal: crear semestral -->
   <div class="modal-fondo" id="m-semestral" hidden>
     <div class="modal ancho">
-      <h2>Crear examen semestral</h2>
+      <h2 id="sem-h2">Crear examen semestral</h2>
+      <p class="mensaje aviso pequeno" id="sem-aviso-ext" hidden>Examen <b>extraordinario</b>: no pide correo a los alumnos y la calificación se topa en <b>8</b>.</p>
       <p class="suave pequeno">Elige los exámenes de periodo que quieres juntar. Se copian sus preguntas a un examen nuevo, que luego puedes ajustar en el editor (quitar, cambiar o agregar preguntas).</p>
       <div class="sem-lista" id="sem-lista"></div>
-      <div class="campo" style="margin-top:12px"><label for="sem-titulo">Título del semestral</label><input class="entrada" id="sem-titulo" maxlength="150"></div>
+      <div class="campo" style="margin-top:12px"><label for="sem-titulo" id="sem-lbl-titulo">Título del semestral</label><input class="entrada" id="sem-titulo" maxlength="150"></div>
       <label class="casilla compacta"><input type="checkbox" id="sem-orden" checked> Revolver el orden de las preguntas dentro de cada bloque</label>
       <label class="casilla compacta"><input type="checkbox" id="sem-opciones" checked> Cambiar el orden de las opciones (la respuesta correcta cambia de letra)</label>
       <label class="casilla compacta" id="sem-ia-caja"><input type="checkbox" id="sem-ia"> ✨ Variar valores con IA (cambia números y datos, y recalcula las respuestas)</label>
