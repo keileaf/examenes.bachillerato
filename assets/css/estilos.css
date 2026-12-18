@@ -726,3 +726,13 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid #b9c2d0; border
 .ps-formato { width: 100%; margin-top: 8px; font-size: 13px; }
 .ps-formato kbd { font-size: 11px; margin-left: 4px; }
 .pasar-editor { display: block; margin: 6px 0 10px; font-size: 13px; padding: 6px 12px; }
+
+/* Completar con banco grande: banco a la derecha, fijo mientras se baja */
+.cp-lado { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; align-items: start; }
+.cp-lado .banco-lado { position: sticky; top: 130px; margin-top: 0; max-height: calc(100vh - 150px); overflow-y: auto; align-content: flex-start; }
+.cp-lado .banco-lado::before { content: attr(data-tit); flex-basis: 100%; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-2); }
+.cp-lado .banco-lado .palabra { font-size: .9rem; }
+@media (max-width: 900px) {
+  .cp-lado { display: block; }
+  .cp-lado .banco-lado { position: static; max-height: none; margin-top: 14px; }
+}
