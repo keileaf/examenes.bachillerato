@@ -363,6 +363,8 @@
         if (usada) usadas[w]--;
         return '<button type="button" class="palabra' + (usada ? ' usada' : '') + '" draggable="true" data-w="' + i + '"' + (usada ? ' disabled' : '') + '>' + esc(w) + '</button>';
       }).join('') + '</div>';
+      // Con muchas palabras, el banco va a la derecha y se queda visible al bajar (pantallas anchas)
+      if (it.banco.length >= 8) h = '<div class="cp-lado">' + h.replace('<div class="banco"', '<div class="banco banco-lado" data-tit="Banco de palabras"') + '</div>';
     }
     return h;
   }
