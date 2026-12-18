@@ -43,7 +43,7 @@
 
   const ED = { id: '', cfg: null, bloques: [], usado: false, sucio: false, propietario: '' };
 
-  const TIPOS_EX = [['PERIODO_1', 'Primer periodo'], ['PERIODO_2', 'Segundo periodo'], ['PERIODO_3', 'Tercer periodo'], ['SEMESTRAL', 'Semestral'], ['ADMISION', 'Admisión'], ['OTRO', 'Otro']];
+  const TIPOS_EX = [['PERIODO_1', 'Primer periodo'], ['PERIODO_2', 'Segundo periodo'], ['PERIODO_3', 'Tercer periodo'], ['SEMESTRAL', 'Semestral'], ['EXTRAORDINARIO', 'Extraordinario (máx. 8)'], ['ADMISION', 'Admisión'], ['OTRO', 'Otro']];
   /** El semestre del examen más reciente del docente, para no escribirlo cada vez. */
   function ultimoSemestre() {
     const ex = (P().A.datos && P().A.datos.examenes || []).filter((x) => x.semestre).sort((a, b) => (b.actualizado || 0) - (a.actualizado || 0))[0];
@@ -1379,16 +1379,24 @@
 
   // ───────────── Crear semestral a partir de los periodos ─────────────
   const ORDEN_TIPO = { PERIODO_1: 1, PERIODO_2: 2, PERIODO_3: 3 };
-  function semestral() {
+  let TIPO_JUNTAR = 'SEMESTRAL';
+  function semestral(tipo) {
     const A = P().A;
-    const exs = A.datos.examenes.filter((x) => x.tipo_examen !== 'ADMISION' && x.tipo_examen !== 'SEMESTRAL' && x.total_preguntas > 0)
+    TIPO_JUNTAR = tipo === 'EXTRAORDINARIO' ? 'EXTRAORDINARIO' : 'SEMESTRAL';
+    const ext = TIPO_JUNTAR === 'EXTRAORDINARIO';
+    // Para el extraordinario también se puede tomar del semestral (sin marcar)
+    const exs = A.datos.examenes.filter((x) => x.tipo_examen !== 'ADMISION' && x.tipo_examen !== 'EXTRAORDINARIO' && (ext || x.tipo_examen !== 'SEMESTRAL') && x.total_preguntas > 0)
       .sort((a, b) => (ORDEN_TIPO[a.tipo_examen] || 9) - (ORDEN_TIPO[b.tipo_examen] || 9) || a.titulo.localeCompare(b.titulo, 'es'));
     if (!exs.length) { avisar('Primero crea tus exámenes de periodo.', 'peligro', 5000); return; }
-    const nombres = { PERIODO_1: 'Primer periodo', PERIODO_2: 'Segundo periodo', PERIODO_3: 'Tercer periodo', OTRO: 'Otro' };
+    const nombres = { PERIODO_1: 'Primer periodo', PERIODO_2: 'Segundo periodo', PERIODO_3: 'Tercer periodo', SEMESTRAL: 'Semestral', OTRO: 'Otro' };
     $('sem-lista').innerHTML = exs.map((x) => '<label class="sem-item"><input type="checkbox" data-sem="' + esc(x.examen_id) + '"' + (ORDEN_TIPO[x.tipo_examen] ? ' checked' : '') + '>' +
       '<div><b>' + esc(x.titulo) + '</b><div class="pequeno suave">' + esc([nombres[x.tipo_examen], x.materia, x.total_preguntas + ' preguntas · ' + x.puntos_max + ' pts'].filter(Boolean).join(' · ')) + '</div></div></label>').join('');
     const materia = (exs[0] && exs[0].materia) || '';
-    $('sem-titulo').value = 'Examen semestral' + (materia ? ' · ' + materia : '');
+    $('sem-titulo').value = (ext ? 'Examen extraordinario' : 'Examen semestral') + (materia ? ' · ' + materia : '');
+    $('sem-h2').textContent = ext ? 'Crear examen extraordinario' : 'Crear examen semestral';
+    $('sem-lbl-titulo').textContent = ext ? 'Título del extraordinario' : 'Título del semestral';
+    $('sem-aviso-ext').hidden = !ext;
+    $('sem-ok').textContent = ext ? 'Crear extraordinario' : 'Crear semestral';
     $('sem-ia').checked = false;
     $('sem-ia-caja').hidden = !(A.datos.sesion && A.datos.sesion.ia);
     $('msg-sem').innerHTML = ''; $('sem-progreso').hidden = true;
@@ -1437,8 +1445,8 @@
       }
       $('m-semestral').hidden = true;
       desdeBorrador({ titulo: $('sem-titulo').value, materia, nivel, instrucciones: cfgNueva().instrucciones, preguntas },
-        { tipo_examen: 'SEMESTRAL', duracion_min: 90 });
-      if (!$('sem-ia').checked) avisar('Semestral armado con ' + preguntas.length + ' preguntas. Puedes quitar preguntas, editarlas o usar «✨ Variar con IA».', 'ok', 8000);
+        { tipo_examen: TIPO_JUNTAR, duracion_min: 90 });
+      if (!$('sem-ia').checked) avisar((TIPO_JUNTAR === 'EXTRAORDINARIO' ? 'Extraordinario' : 'Semestral') + ' armado con ' + preguntas.length + ' preguntas. Puedes quitar preguntas, editarlas o usar «✨ Variar con IA».', 'ok', 8000);
     } catch (err) {
       $('msg-sem').innerHTML = '<div class="mensaje error">' + esc(err.message) + '</div>';
     } finally { cargando(btn, false); }

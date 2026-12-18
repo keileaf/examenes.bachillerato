@@ -18,7 +18,7 @@
     SESION_LIBERADA: ['Sesión liberada', ''], REANUDO_OTRO_EQUIPO: ['Continuó en otro equipo', ''],
     ADVERTENCIA_RETIRADA: ['Advertencia retirada', ''], TIEMPO_EXTRA: ['Tiempo extra', '']
   };
-  const TIPOS_EX = { ADMISION: 'Admisión', PERIODO_1: '1er periodo', PERIODO_2: '2º periodo', PERIODO_3: '3er periodo', SEMESTRAL: 'Semestral', OTRO: 'Otro' };
+  const TIPOS_EX = { ADMISION: 'Admisión', PERIODO_1: '1er periodo', PERIODO_2: '2º periodo', PERIODO_3: '3er periodo', SEMESTRAL: 'Semestral', EXTRAORDINARIO: 'Extraordinario', OTRO: 'Otro' };
   const MOTIVOS = { ALUMNO: 'Lo envió el alumno', TIEMPO: 'Se acabó el tiempo', ADVERTENCIAS: 'Límite de advertencias', APLICADOR: 'Forzado por el aplicador' };
 
   // ───────────── Sesión ─────────────
@@ -1185,6 +1185,7 @@
 
   $('btn-nuevo-examen').addEventListener('click', () => window.Editor.nuevo());
   $('btn-semestral').addEventListener('click', () => window.Editor.semestral());
+  $('btn-extraordinario').addEventListener('click', () => window.Editor.semestral('EXTRAORDINARIO'));
   $('btn-importar').addEventListener('click', () => window.Editor.importar());
   document.addEventListener('click', (e) => {
     const m = e.target.closest('[data-menu-ex]');

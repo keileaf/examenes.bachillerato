@@ -10,7 +10,7 @@
   const { inciso: verInciso, esc, formato, bloqueCodigo, renderMate, latex, leerNumero, leerConjunto, fechaHora } = window.Comun;
 
   const ANCHO = 816, ALTO = 1056, MARGEN = 44, PIE = 26, ESCALA = 2; // carta a 96 ppp
-  const TIPOS_EXAMEN = { ADMISION: 'Examen de admisión', PERIODO_1: 'Primer periodo', PERIODO_2: 'Segundo periodo', PERIODO_3: 'Tercer periodo', SEMESTRAL: 'Examen semestral', OTRO: '' };
+  const TIPOS_EXAMEN = { ADMISION: 'Examen de admisión', PERIODO_1: 'Primer periodo', PERIODO_2: 'Segundo periodo', PERIODO_3: 'Tercer periodo', SEMESTRAL: 'Examen semestral', EXTRAORDINARIO: 'Examen extraordinario', OTRO: '' };
 
   const CSS = `
 .rp-pagina { box-sizing: border-box; width: ${ANCHO}px; height: ${ALTO}px; padding: ${MARGEN}px ${MARGEN}px 0; background: #fff; color: #1f2a3c;
@@ -174,6 +174,7 @@
       (r.alumno.escuela ? '<span>Escuela de procedencia: ' + esc(r.alumno.escuela) + '</span>' : '') + '</div></div>' +
       '<div class="rp-cal ' + (aprobado ? '' : 'mal') + '"><div class="rp-et">Calificación</div><div class="rp-num">' + res.calificacion.toFixed(1) + '</div>' +
       '<div class="rp-sub">' + fmt(res.puntos) + ' de ' + fmt(res.puntos_max) + ' puntos · ' + res.porcentaje + '%</div>' +
+      (d.examen.tipo_examen === 'EXTRAORDINARIO' ? '<div class="rp-sub">Extraordinario: calificación máxima 8</div>' : '') +
       (valor != null ? '<div class="rp-aporta">Aporta <b>' + fmt(res.calificacion / 10 * valor) + '%</b> de ' + fmt(valor) + '%</div>' : '') + '</div></div>' +
       '<dl class="rp-ficha">' + ficha.map((f) => '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') + '</dl>' +
       (res.comentario ? '<div class="rp-coment"><div class="rp-et">Comentario del profesor</div>' + esc(res.comentario) + '</div>' : '') +
